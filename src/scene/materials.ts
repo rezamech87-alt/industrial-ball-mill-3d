@@ -93,10 +93,10 @@ export class MaterialLibrary {
   }
   dispose() { for (const m of this.all.values()) m.dispose(); for (const t of Object.values(this.textures)) t.dispose(); }
 }
-/** Blue (cold) to red (hot) for the temperature view, 25 to 130 °C. */
+/** Blue (cold) to red (hot) for the temperature view, 25 to 140 °C. */
 export function temperatureColor(t: number, out = new THREE.Color()) {
-  const x = Math.min(1, Math.max(0, (t - 25) / 95));
-  const stops = [[0, 0x2f6fb5], [0.3, 0x35a596], [0.5, 0xb9b93c], [0.72, 0xe08a26], [1, 0xc8321f]] as const;
+  const x = Math.min(1, Math.max(0, (t - 25) / 115));
+  const stops = [[0, 0x2f6fb5], [0.3, 0x35a596], [0.5, 0xb9b93c], [0.72, 0xe08a26], [1, 0xb3281a]] as const;
   for (let i = 1; i < stops.length; i++) if (x <= stops[i][0]) return out.set(stops[i - 1][1]).lerp(new THREE.Color(stops[i][1]), (x - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
   return out.set(stops[4][1]);
 }

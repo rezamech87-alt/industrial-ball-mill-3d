@@ -59,7 +59,7 @@ export function MaterialFlow({ machine }: { machine: Machine }) {
     const sp = Math.max(0, engine.omega) / engine.nominalOmega, y = L.axisY, motion = engine.motion, feeding = engine.feedOn;
     for (let i = 0; i < N; i++) {
       const p = sim.parts[i], lead = i === 0 && follow;
-      const inMill = p.st === 1 || p.st === 3, slow = p.st === 1 ? engine.fx.flow1 * sp : p.st === 3 ? engine.fx.flow2 * sp : p.st === 2 ? sp : p.st === 0 && !feeding ? 0 : engine.running ? 1 : 0.2;
+      const slow = p.st === 1 ? engine.fx.flow1 * sp : p.st === 3 ? engine.fx.flow2 * sp : p.st === 2 ? sp : p.st === 0 && !feeding ? 0 : engine.running ? 1 : 0.2;
       p.t += (dt * slow * (lead ? 1 : p.v)) / sim.T[p.st];
       let guard = 0;
       while (p.t >= 1 && guard++ < 12) {
@@ -69,7 +69,7 @@ export function MaterialFlow({ machine }: { machine: Machine }) {
         else p.st++;
         p.u = lead ? 0.1 : sim.r();
       }
-      if (inMill || p.st === 2) {
+      if (p.st === 1 || p.st === 2 || p.st === 3) {
         const [a, b] = p.st === 1 ? [0.1, L.x1] : p.st === 2 ? [L.x1, L.x2] : [L.x2, L.x3];
         ballPosition(p, engine.loop, motion, 0.03, yz); V.set(a + (b - a) * p.t, y + yz.y, yz.z);
       } else { sim.paths[p.st].curve.getPoint(p.t, V); const w = p.st === 5 ? 0.28 : 0.13; if (!lead) { V.x += p.o1 * w; V.z += p.o2 * w; V.y += (p.o1 + p.o2) * 0.05; } }

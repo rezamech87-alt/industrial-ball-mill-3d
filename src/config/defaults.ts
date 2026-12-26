@@ -37,6 +37,8 @@ export function presetForMill(type: MillType, c: Config): Config {
       ...base,
       ...(dry ? { material: 'opc' as const, Wi: 15, density: 3.15, F80: 10000, P80: 35, L1: 4, L2: 9.5, J: 0.28, ballWear: 40, K: 350, materialMass: 30, emptyMass: 290, waterHeat: 800, grading1: DEFAULT_CONFIG.grading1 } : {}),
       correction: type === 'B' ? 1.56 : 1.3,
+      // less material passes in open circuit, so each tonne takes more heat and needs more cooling water
+      waterHeat: type === 'B' ? 1200 : 800,
       grading2: Object.keys(c.grading2).length ? c.grading2 : DEFAULT_CONFIG.grading2,
     };
   }

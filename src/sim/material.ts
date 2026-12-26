@@ -67,6 +67,7 @@ export class MaterialCircuit {
     const q = running ? 1 : 0;
     this.elevator = new DelayLine(DELAY_ELEVATOR, dt, q * A * (1 - aFine), q * A * aFine);
     this.returns = new DelayLine(DELAY_RETURN, dt, q * R * (1 - g), q * R * g);
+    if (running) this.flows = { fresh: d.output, returns: d.returns, millFeed: d.sepFeed, between: d.sepFeed, discharge: d.sepFeed, product: d.output, fineShare: f };
     this.initial = this.inventory;
   }
   get chamber1() { return this.c1 + this.f1; }

@@ -305,9 +305,10 @@ export class Engine {
   private dynamics() {
     const I = this.inertia;
     this.chargeTorque = this.torqueAt(this.delta);
-    // bearing and seal friction: small with an oil film, large without
-    const fr = (0.012 + 0.05 * (1 - clamp(this.film, 0, 1))) * this.design.torque;
-    this.frictionTorque = fr * Math.tanh(this.omega / 0.02) + this.omega * 0.12 * this.design.torque * (this.slipping ? 0.05 : 1);
+    // Bearing and seal friction: small with an oil film, large without.
+    // With the main drive on, the normal losses are already part of the efficiencies, so they are not counted twice.
+    const fr = ((this.running ? 0 : 0.012) + 0.05 * (1 - clamp(this.film, 0, 1))) * this.design.torque;
+    this.frictionTorque = fr * Math.tanh(this.omega / 0.02) + this.omega * 0.12 * this.design.torque * (this.slipping ? (this.running ? 0 : 0.05) : 1);
 
     if (this.brake) { this.omega = 0; this.driveTorque = 0; return; }
     if (this.phase === 'auxiliary') {

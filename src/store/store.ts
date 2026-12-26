@@ -21,9 +21,9 @@ if (typeof window !== 'undefined') (window as unknown as { __mill: Engine }).__m
 interface AppState {
   lang: Lang; tick: number; config: Config;
   timeFactor: number; paused: boolean;
-  view: ViewId; viewStamp: number; overlays: Overlays; temperature: boolean; anatomy: boolean; section: 'none' | 'long' | 'cross' | 'gear'; explode: number;
+  view: ViewId; viewStamp: number; overlays: Overlays; temperature: boolean; anatomy: boolean; section: 'none' | 'long' | 'cross' | 'gear' | 'mill'; explode: number;
   transparent: boolean; coverTransparency: number; partTransparency: Partial<Record<PartId, number>>;
-  selected: PartId | null; follow: boolean; followStage: number; quality: Quality; sound: boolean;
+  selected: PartId | null; follow: boolean; followStage: number; quality: Quality; sound: boolean; sensor: string | null;
   recording: boolean; tour: boolean; notice: L | null;
   leftTab: LeftTab; rightTab: RightTab; leftOpen: boolean; rightOpen: boolean; bottomOpen: boolean; lesson: string | null;
   fps: number;
@@ -40,7 +40,7 @@ const storedLang = (): Lang => { try { return localStorage.getItem('mill-lang') 
 export const useStore = create<AppState>((set, get) => ({
   lang: storedLang(), tick: 0, config: DEFAULT_CONFIG, timeFactor: 1, paused: false,
   view: 'full', viewStamp: 0, overlays: { torque: false, material: false, air: false, charge: false, labels: false }, temperature: false, anatomy: false, section: 'none', explode: 0,
-  transparent: false, coverTransparency: 82, partTransparency: {}, selected: null, follow: false, followStage: 0, quality: small ? 'low' : 'medium', sound: false,
+  transparent: false, coverTransparency: 82, partTransparency: {}, selected: null, follow: false, followStage: 0, quality: small ? 'low' : 'medium', sound: false, sensor: null,
   recording: false, tour: false, notice: null,
   leftTab: 'operate', rightTab: 'details', leftOpen: !small, rightOpen: !small, bottomOpen: !small, lesson: null, fps: 0,
   set: (p) => set(p),

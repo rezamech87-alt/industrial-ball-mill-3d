@@ -11,7 +11,7 @@ export const VIEW_NAMES: Record<ViewId, L> = {
   cross: l('Charge cross-section', 'Querschnitt Füllung'), section: l('Longitudinal section', 'Längsschnitt'), exploded: l('Exploded view', 'Explosionsansicht'), torque: l('Torque flow', 'Drehmomentfluss'),
   material: l('Material flow', 'Materialfluss'), temperature: l('Temperature', 'Temperatur'), anatomy: l('Maintenance anatomy', 'Wartungsansicht'),
 };
-export interface ViewSetup { eye: V3; at: V3; section?: 'long' | 'cross' | 'gear'; overlays?: Partial<Overlays>; explode?: number; transparent?: boolean; temperature?: boolean; anatomy?: boolean; inside?: boolean }
+export interface ViewSetup { eye: V3; at: V3; section?: 'long' | 'cross' | 'gear' | 'mill'; overlays?: Partial<Overlays>; explode?: number; transparent?: boolean; temperature?: boolean; anatomy?: boolean; inside?: boolean }
 
 export function viewSetup(id: ViewId, L: Layout, drive: string): ViewSetup {
   const y = L.axisY, m = L.xEnd / 2, geared = drive === 'single' || drive === 'dual', central = drive === 'central';
@@ -31,7 +31,7 @@ export function viewSetup(id: ViewId, L: Layout, drive: string): ViewSetup {
     case 'section': return { eye: [m - 0.5, y + 3.2, -15.5], at: [m, y - 0.25, 0], section: 'long' };
     case 'exploded': return { eye: [m + 15, y + 13, 29], at: [m + 3, y + 0.6, 1], explode: 1 };
     case 'torque': return central ? { eye: [L.central.gearX + 4, y + 6, 15], at: [L.central.gearX - 2, y - 0.4, 0], overlays: { torque: true }, transparent: true } : { eye: [L.gearX + 9.5, y + 5.5, gz + 12], at: [L.gearX + 1.2, y - 0.8, gz * 0.7], overlays: { torque: true }, transparent: true };
-    case 'material': return { eye: [m - 4, y + 9.5, -30], at: [m + 0.5, y + 2.6, -2], section: 'long', overlays: { material: true, air: true } };
+    case 'material': return { eye: [m - 3, y + 8.5, -32], at: [m + 0.8, y + 3, -2], section: 'mill', overlays: { material: true, air: true } };
     case 'temperature': return { eye: [m + 13, y + 7, 21], at: [m + 3, y - 0.8, 1], temperature: true, transparent: true };
     case 'anatomy': return { eye: [m + 12, y + 6.5, 20], at: [m + 3, y - 0.8, 1], anatomy: true, transparent: true };
   }
