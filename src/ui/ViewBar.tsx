@@ -30,7 +30,7 @@ export function ViewBar() {
       <div className="flex flex-wrap items-center gap-x-3 rounded bg-ink/80 px-2.5 py-1 text-[13px]">
         <span className="font-semibold text-torque">{t(PHASES[engine.phase].name)}</span>
         <span className="num">{fmt(engine.rpm, 2, s.lang)} rpm, {fmt(engine.relSpeed * 100, 0, s.lang)} % nc</span>
-        <span className="text-mute">{t(REGIMES[engine.regime])}</span>
+        <span className="text-mute">{t(engine.regime === 'rest' && Math.abs(engine.rpm) > 0.05 ? l('Charge moves with the shell', 'Füllung bewegt sich mit dem Mantel') : REGIMES[engine.regime])}</span>
         {['chamber1', 'chamber2', 'cross', 'section', 'diaphragm'].includes(s.view) && <span className="text-mute">{t(l('Balls drawn', 'Kugeln'))} {fmt(enlargement.value, 1, s.lang)}× {t(l('larger and fewer. Educational motion model, not a DEM simulation.', 'größer und weniger gezeichnet. Bewegungsmodell zum Lernen, keine DEM-Simulation.'))}</span>}
       </div>
       <p className="rounded bg-ink/80 px-2.5 py-1 text-xs text-mute">{t(DISCLAIMER)}</p>

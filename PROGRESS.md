@@ -3,10 +3,32 @@
 | Step | Content | Status |
 | --- | --- | --- |
 | 1 | Project setup, structure, full 3D machine with correct motion | done |
-| 2 | Ball charge, material circuit, calculators, numerical tests | in work |
-| 3 | Girth gear, pinion, spray lubrication, gearbox, couplings, motor, auxiliary drive | in work |
-| 4 | Liners, diaphragms, bearings, transparent view, inspection modes, video | in work |
-| 5 | All mill, drive and support types, configurator | open |
-| 6 | Operating states, interlocks, faults, HMI, condition monitoring | open |
-| 7 | Lessons, quizzes, English and German | open |
-| 8 | Full testing, visual browser check, optimisation, documentation | open |
+| 2 | Ball charge, material circuit, calculators, numerical tests | done |
+| 3 | Girth gear, pinion, spray lubrication, gearbox, couplings, motor, auxiliary drive | done |
+| 4 | Liners, diaphragms, bearings, transparent view, inspection modes, video | done |
+| 5 | All mill, drive and support types, configurator | done |
+| 6 | Operating states, interlocks, faults, HMI, condition monitoring | done |
+| 7 | Lessons, quizzes, English and German | done |
+| 8 | Full testing, visual browser check, optimisation, documentation | done |
+
+## Tests
+
+- 213 tests of formulas, motion, engine, texts and files: passed
+- 12 tests in a real browser (Chromium): passed
+
+## Measured performance
+
+Measured in a test computer **without a graphics chip**, at 1280 × 720. The picture rate there says nothing about a Mac with Apple Silicon, which was not available for testing.
+
+| Quality | Draw calls | Triangles | Pictures per second (processor only) |
+| --- | --- | --- | --- |
+| Low | 207 | 0.75 million | 4.8 |
+| Medium | 217 | 1.17 million | 2.8 |
+| High | 406 | 2.16 million | 2.3 |
+
+- Simulation: 0.014 ms per picture at 1×, 0.36 ms at 60×
+- Memory: the number of geometries returns to the same value after each rebuild
+
+## Known limits
+
+See [SIMULATION_ASSUMPTIONS.md](SIMULATION_ASSUMPTIONS.md). Not tested: Safari, Firefox, and a real Mac graphics chip.
