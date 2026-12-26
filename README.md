@@ -2,6 +2,8 @@
 
 An interactive 3D simulator of a heavy cement ball mill, with special focus on the girth gear and pinion drive. It runs in the browser, in English and German.
 
+**Open it online:** https://rezamech87-alt.github.io/industrial-ball-mill-3d/
+
 **Educational simulator. Not for equipment selection, safety design or real mill operation.**
 
 ## What it shows
@@ -43,9 +45,9 @@ npm run e2e
 
 `npm test` checks formulas, motion, interlocks, balance, texts and files. `npm run e2e` opens the finished app in a real browser (run `npx playwright install chromium` once before).
 
-## Put it online
+## Update the online version
 
-Workflow **Publish on GitHub Pages** (Actions tab) builds and publishes the app. First choose *Settings > Pages > Source: GitHub Actions*. A private repository needs a paid GitHub plan for this.
+In the *Actions* tab choose **Publish on GitHub Pages**, then *Run workflow*. It tests, builds and publishes the newest code in a few minutes.
 
 ## Documents
 

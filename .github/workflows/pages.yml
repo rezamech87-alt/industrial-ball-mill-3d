@@ -1,6 +1,4 @@
 # Puts the simulator on GitHub Pages. Start it by hand: Actions > "Publish on GitHub Pages" > Run workflow.
-# First switch Pages on: Settings > Pages > Source: GitHub Actions.
-# A private repository needs a paid GitHub plan for Pages.
 name: Publish on GitHub Pages
 on: workflow_dispatch
 permissions: { contents: read, pages: write, id-token: write }
