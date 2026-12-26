@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { engine, useLang, useStore } from '../store/store';
 import { COVERS, PLANT, SECTIONED, type PartId } from '../content/parts';
 import { sensorById } from '../content/sensors';
-import { COMPONENTS } from '../content/components';
+import { componentOf } from '../content/components';
 import { FAULTS } from '../content/faults';
 import { buildMachine, poseMachine, type Machine } from './buildMachine';
 import { temperatureColor, type PartMaterial } from './materials';
@@ -44,17 +44,17 @@ function MachineView({ machine }: { machine: Machine }) {
   // transparency, cut planes, selection
   useEffect(() => {
     GEAR.constant = machine.layout.gearX + 0.02;
-    const share = (p: PartId | null) => (p && s.partTransparency[p] !== undefined ? s.partTransparency[p]! : p && p && s.section === 'mill' && PLANT.has(p) ? 80 : p && s.transparent && COVERS.has(p) ? s.coverTransparency : 0) / 100;
+    const share = (p: PartId | null, kind?: string) => (p && s.partTransparency[p] !== undefined ? s.partTransparency[p]! : p && s.section === 'mill' && PLANT.has(p) ? 80 : p && s.transparent && COVERS.has(p) && !(p === 'slideShoes' && kind !== 'sheet') /* the shoes stay solid, only their cover is glass */ ? s.coverTransparency : 0) / 100;
     const cutLong = (p: PartId | null) => p !== null && SECTIONED.has(p) && (s.section === 'long' || (s.section === 'mill' && !PLANT.has(p)));
     for (const m of materials.all.values()) {
-      const p = m.userData.part, t = share(p), planes = s.section === 'cross' ? [CROSS] : cutLong(p) ? [LONG] : s.section === 'gear' && p === 'gearGuard' ? [GEAR] : [];
+      const p = m.userData.part, t = share(p, m.userData.kind), planes = s.section === 'cross' ? [CROSS] : cutLong(p) ? [LONG] : s.section === 'gear' && p === 'gearGuard' ? [GEAR] : [];
       m.clippingPlanes = planes; m.side = planes.length && t === 0 ? THREE.DoubleSide : THREE.FrontSide; m.transparent = t > 0; m.opacity = 1 - t; m.depthWrite = t < 0.05; m.visible = t < 0.995; m.needsUpdate = true;
       m.userData.selected = p !== null && p === s.selected;
     }
     root.traverse((o) => {
       const ls = o as THREE.LineSegments; if (ls.isLineSegments) { const p = o.userData.edgeOf as PartId, t = share(p); ls.visible = t > 0.1; const m = ls.material as THREE.LineBasicMaterial; m.opacity = 0.25 + 0.4 * t; m.clippingPlanes = s.section === 'cross' ? [CROSS] : cutLong(p) ? [LONG] : s.section === 'gear' && p === 'gearGuard' ? [GEAR] : []; }
       // transparent covers are drawn last, from the inside to the outside
-      const mesh = o as THREE.Mesh; if (mesh.isMesh) { const t = share(o.userData.part); mesh.renderOrder = t > 0 ? (o.userData.part === 'gearGuard' ? 4 : 3) : 0; mesh.castShadow = t < 0.3; }
+      const mesh = o as THREE.Mesh; if (mesh.isMesh) { const t = share(o.userData.part, (mesh.material as PartMaterial).userData.kind); mesh.renderOrder = t > 0 ? (o.userData.part === 'gearGuard' ? 4 : 3) : 0; mesh.castShadow = t < 0.3; }
     });
     paint();
   }, [materials, root, s.partTransparency, s.transparent, s.coverTransparency, s.section, s.selected, s.temperature, s.anatomy]);
@@ -68,7 +68,7 @@ function MachineView({ machine }: { machine: Machine }) {
       else if (st.anatomy) { const h = partHealth(part); if (h !== null) { healthColor(h, m.color); m.emissive.copy(m.color).multiplyScalar(0.18); } else m.color.lerp(new THREE.Color('#6b757b'), 0.6); }
       else if (part === 'pinion' && band !== undefined) { const hot = Math.max(0, (engine.temps.pinion[band] - 80) / 35); if (hot > 0) m.emissive.set('#ff3a10').multiplyScalar(Math.min(0.8, hot)); }
       else if (part === 'girthGear' && kind === 'gear') m.color.lerp(new THREE.Color('#5e5a4c'), 0.35 * engine.spray); // lubricant film on the flanks
-      if (part === 'mainBearings' && kind === 'bronze' && !st.temperature) { const hot = Math.max(0, (engine.temps.bearingA - 62) / 30); if (hot > 0) m.emissive.set('#ff3a10').multiplyScalar(Math.min(0.7, hot)); }
+      if ((part === 'mainBearings' || part === 'slideShoes') && kind === 'bronze' && !st.temperature) { const hot = Math.max(0, (engine.temps.bearingA - 62) / 30); if (hot > 0) m.emissive.set('#ff3a10').multiplyScalar(Math.min(0.7, hot)); }
       if (m.userData.selected) { m.emissive.set('#f28c28'); m.emissiveIntensity = 0.32; }
     }
   };
@@ -146,8 +146,8 @@ function Markers({ machine }: { machine: Machine }) {
   const fault = engine.faultId, fp = fault ? FAULTS[fault].part : null, fpos = fp ? at(fp) : null, sp = selected ? at(selected) : null;
   const shown = labels ? ([...machine.bounds.keys()].filter((p) => p !== selected && !['foundation', 'platforms', 'gears', 'rotor', 'stator', 'slipRings', 'balls', 'liner1', 'liner2', 'diaphragm', 'dischargeDiaphragm'].includes(p))) : [];
   return <>
-    {shown.map((p) => { const q = at(p)!; return <Html key={p} position={q} center zIndexRange={[5, 0]}><button className="whitespace-nowrap rounded bg-ink/75 px-1.5 py-0.5 text-[11px] text-fog hover:bg-torque hover:text-ink" onClick={() => useStore.getState().select(p)}>{COMPONENTS[p].name[lang]}</button></Html>; })}
-    {sp && <Html position={sp} center zIndexRange={[15, 0]}><span className="pointer-events-none whitespace-nowrap rounded bg-torque px-2 py-1 text-xs font-semibold text-ink">{COMPONENTS[selected!].name[lang]}</span></Html>}
+    {shown.map((p) => { const q = at(p)!; return <Html key={p} position={q} center zIndexRange={[5, 0]}><button className="whitespace-nowrap rounded bg-ink/75 px-1.5 py-0.5 text-[11px] text-fog hover:bg-torque hover:text-ink" onClick={() => useStore.getState().select(p)}>{componentOf(p, engine.config.drive).name[lang]}</button></Html>; })}
+    {sp && <Html position={sp} center zIndexRange={[15, 0]}><span className="pointer-events-none whitespace-nowrap rounded bg-torque px-2 py-1 text-xs font-semibold text-ink">{componentOf(selected!, engine.config.drive).name[lang]}</span></Html>}
     {sensor && <group position={sensor.at(machine.layout)}><mesh renderOrder={40}><sphereGeometry args={[0.13, 18, 14]} /><meshBasicMaterial color="#5fc0f0" depthTest={false} transparent /></mesh><Html position={[0, 0.38, 0]} center zIndexRange={[17, 0]}><span className="pointer-events-none whitespace-nowrap rounded bg-oil px-2 py-1 text-xs font-semibold text-ink">{sensor.name[lang]}</span></Html></group>}
     {fault && fpos && <Html position={[fpos[0], fpos[1] + 0.5, fpos[2]]} center zIndexRange={[16, 0]}><span className="pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded bg-ink/90 px-2 py-1 text-xs text-fog"><span className="fault-dot" />{FAULTS[fault].name[lang]}</span></Html>}
   </>;
@@ -160,7 +160,7 @@ export default function Scene() {
   const dpr: [number, number] = quality === 'low' ? [1, 1] : quality === 'medium' ? [1, 1.5] : [1, 2];
   return (
     <Canvas shadows={quality !== 'low'} dpr={dpr} camera={{ fov: 38, near: 0.08, far: 160, position: [20, 14, 25] }} gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onCreated={({ gl }) => { gl.localClippingEnabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; gl.toneMappingExposure = 1.05; sceneRef.gl = gl; recorder.canvas = gl.domElement; (window as unknown as { __gl: THREE.WebGLRenderer }).__gl = gl; }}
+      onCreated={({ gl }) => { gl.localClippingEnabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; gl.toneMappingExposure = 1.05; sceneRef.gl = gl; (window as unknown as Record<string, unknown>).__scene = sceneRef; recorder.canvas = gl.domElement; (window as unknown as { __gl: THREE.WebGLRenderer }).__gl = gl; }}
       onPointerMissed={(e) => { if (e.type === 'click') useStore.getState().select(null); }}>
       <color attach="background" args={['#262b2f']} /><fog attach="fog" args={['#262b2f', 55, 120]} />
       <Environment />

@@ -1,7 +1,7 @@
 import { l, fmt } from '../i18n';
 import { engine, useStore } from '../store/store';
 import { applyView } from '../store/actions';
-import { COMPONENTS } from '../content/components';
+import { componentOf } from '../content/components';
 import { COVERS } from '../content/parts';
 import { SENSORS } from '../content/sensors';
 import { DESIGNS, MAKES } from './text';
@@ -15,7 +15,7 @@ export function Details() {
     {Object.keys(s.partTransparency).length > 0 && <Button onClick={() => s.set({ partTransparency: {} })}>{t(l('Reset single components', 'Einzelne Bauteile zurücksetzen'))}</Button>}
   </Section>;
   if (p) {
-    const c = COMPONENTS[p], live = c.live?.(engine) ?? [];
+    const c = componentOf(p, engine.config.drive), live = c.live?.(engine) ?? [];
     return <>
       <Section title={t(c.name)} aside={<Button onClick={() => s.select(null)}>{t(l('Close', 'Schließen'))}</Button>}>
         {live.length > 0 && <div className="mb-3" data-testid="live">{live.map(([n, v]) => <Row key={n.en} name={t(n)} value={v(lang)} tone="main" />)}</div>}

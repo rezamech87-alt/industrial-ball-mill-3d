@@ -1,6 +1,8 @@
 import { fmt, l, type L, type Lang } from '../i18n';
 import type { Engine } from '../sim/engine';
 import type { PartId } from './parts';
+import type { Config } from '../config/types';
+import { PLANETARY } from '../engineering/drive';
 
 export interface Component { name: L; does: L; built: L; matters: L; live?: (e: Engine) => [L, (lang: Lang) => string][] }
 const v = (n: number, d: number, unit: string) => (lang: Lang) => `${fmt(n, d, lang)} ${unit}`;
@@ -48,3 +50,13 @@ export const COMPONENTS: Record<PartId, Component> = {
   cabinet: { name: l('Local control cabinet', 'Vor-Ort-Steuerschrank'), does: l('Shows signals and allows local operation and emergency stop.', 'Zeigt Signale und erlaubt Vor-Ort-Bedienung und Not-Halt.'), built: l('Cabinet with display, switches and connections to the plant control system.', 'Schrank mit Anzeige, Schaltern und Verbindung zum Leitsystem.'), matters: l('Interlocks for oil, auxiliary drive and guards come together here.', 'Hier laufen die Verriegelungen für Öl, Hilfsantrieb und Schutzhauben zusammen.'), live: (e) => [[l('Interlocks fulfilled', 'Erfüllte Verriegelungen'), () => { const i = e.interlocks(); return `${i.filter((x) => x.ok).length} / ${i.length}`; }]] },
   sump: { name: l('Slurry sump and pump', 'Schlammsumpf und Pumpe'), does: l('Collects the ground slurry of a wet mill and pumps it on.', 'Sammelt den gemahlenen Schlamm einer Nassmühle und pumpt ihn weiter.'), built: l('Open tank with a rubber-lined slurry pump.', 'Offener Behälter mit gummierter Schlammpumpe.'), matters: l('In real plants the pump often feeds hydrocyclones that return coarse grains. Here the wet circuit is simplified.', 'In echten Anlagen speist die Pumpe oft Hydrozyklone, die grobe Körner zurückführen. Hier ist der Nasskreislauf vereinfacht.'), live: (e) => [[l('Ground ore', 'Gemahlenes Erz'), v(e.sensors.product, 0, 't/h')]] },
 };
+
+/** In the central drive the gears are planetary stages, so they need their own text. */
+const PLANET_GEARS: Component = {
+  name: l('Planet gears, suns and carriers', 'Planetenräder, Sonnen und Planetenträger'),
+  does: l('Reduce the motor speed in two planetary stages and raise the torque to the full mill torque.', 'Reduzieren die Motordrehzahl in zwei Planetenstufen und erhöhen das Drehmoment auf das volle Mühlendrehmoment.'),
+  built: l('In each stage a sun drives three planets that roll inside a fixed ring gear. The carrier of stage 1 drives the sun of stage 2.', 'In jeder Stufe treibt eine Sonne drei Planeten, die in einem festen Hohlrad abrollen. Der Träger der Stufe 1 treibt die Sonne der Stufe 2.'),
+  matters: l('The load is shared by three planets. Sun and carrier turn in the same direction, the planets turn against them.', 'Die Last teilt sich auf drei Planeten. Sonne und Träger drehen in gleicher Richtung, die Planeten dagegen.'),
+  live: (e) => { const s = e.omega / e.nominalOmega, i1 = 1 + PLANETARY.stage1.ring / PLANETARY.stage1.sun; return [[l('Sun of stage 1', 'Sonne Stufe 1'), v(e.config.motorRpm * s, 0, 'rpm')], [l('Carrier 1 and sun 2', 'Träger 1 und Sonne 2'), v((e.config.motorRpm / i1) * s, 1, 'rpm')], [l('Output carrier', 'Träger am Abtrieb'), v(e.rpm, 2, 'rpm')]]; },
+};
+export const componentOf = (p: PartId, drive: Config['drive']): Component => (p === 'gears' && drive === 'central' ? PLANET_GEARS : COMPONENTS[p]);

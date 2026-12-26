@@ -26,7 +26,7 @@ export function viewSetup(id: ViewId, L: Layout, drive: string): ViewSetup {
     case 'chamber1': return { eye: [0.25, y + L.R * 0.62, -L.R * 0.32], at: [L.x1, y - L.R * 0.42, L.R * 0.18], inside: true };
     case 'chamber2': return L.two ? { eye: [L.x2 + 0.3, y + L.R * 0.62, -L.R * 0.32], at: [L.x2 + 5.5, y - L.R * 0.45, L.R * 0.12], inside: true } : { eye: [L.x1 - 0.3, y + L.R * 0.6, -L.R * 0.3], at: [1, y - L.R * 0.4, 0.3], inside: true };
     case 'diaphragm': return { eye: [L.two ? L.x1 - 2.6 : L.x3 - 2.6, y + L.R * 0.75, -5.4], at: [L.two ? L.x1 + 0.2 : L.x3, y + 0.15, 0], section: 'long' };
-    case 'bearing': return L.slide ? { eye: [L.xOut + 1.4, y - 1.1, 6.6], at: [L.xOut, y - L.ringR * 0.62, 1], transparent: true } : { eye: [L.xOut + 2.4, y - 0.4, -5.2], at: [L.xOut, y - 0.55, 0], section: 'long' };
+    case 'bearing': return L.slide ? { eye: [L.xIn - 3.4, y - L.ringR * 0.75, -5.2], at: [L.xIn, y - L.ringR * 0.9, 0], transparent: true } : { eye: [L.xOut + 2.4, y - 0.4, -5.2], at: [L.xOut, y - 0.55, 0], section: 'long' };
     case 'cross': return { eye: [-7.8, y + 0.35, -0.6], at: [2, y - 0.2, 0.05], section: 'cross', overlays: { charge: true } };
     case 'section': return { eye: [m - 0.5, y + 3.2, -15.5], at: [m, y - 0.25, 0], section: 'long' };
     case 'exploded': return { eye: [m + 15, y + 13, 29], at: [m + 3, y + 0.6, 1], explode: 1 };

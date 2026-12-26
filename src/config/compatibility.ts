@@ -40,7 +40,7 @@ export const RANGES: Range[] = [
   ['correction', 0.7, 2.5, l('Correction factor', 'Korrekturfaktor')], ['K', 300, 400, l('Ball size factor K', 'Kugelfaktor K')], ['density', 1.5, 6, l('Material density', 'Materialdichte')],
   ['airVelocity', 0, 3, l('Air velocity', 'Luftgeschwindigkeit')], ['waterHeat', 0, 5000, l('Heat to remove', 'Abzuführende Wärme')],
   ['evaporationHeat', 2000, 3000, l('Evaporation heat', 'Verdampfungswärme')], ['ballWear', 0, 2000, l('Ball wear', 'Kugelverschleiß')],
-  ['emptyMass', 50, 1500, l('Empty mill mass', 'Leermasse der Mühle')], ['materialMass', 5, 300, l('Material in the mill', 'Material in der Mühle')],
+  ['emptyMass', 20, 1500, l('Empty mill mass', 'Leermasse der Mühle')], ['materialMass', 5, 300, l('Material in the mill', 'Material in der Mühle')],
   ['bearingD', 1, 6, l('Bearing diameter', 'Lagerdurchmesser')], ['bearingW', 0.2, 2, l('Bearing width', 'Lagerbreite')], ['linerWear', 0, 1, l('Liner wear', 'Panzerungsverschleiß')],
 ];
 const INTEGER: (keyof Config)[] = ['z1', 'z2', 'z3', 'z4', 'girthTeeth', 'pinionTeeth'];

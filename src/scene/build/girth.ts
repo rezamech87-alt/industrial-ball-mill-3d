@@ -70,11 +70,13 @@ export function buildPinion(b: Builder, L: Layout, c: Config, side: 1 | -1) {
   const W = L.face * 1.05, m = L.m, spec = { teeth: c.pinionTeeth, module: m, backlash: BACKLASH, flankPoints: 9 };
   const out: V3 = [0, -0.35, side * 1.7];
   b.on('pinion', g, out);
-  // six slices along the face: each one shows its own temperature
+  // six slices along the face: each one shows its own temperature. Own group, so that a broken gear can replace it.
+  const teeth = new THREE.Group(); teeth.name = `teeth${id}`; g.add(teeth); b.groups[`teeth${id}`] = teeth; b.on('pinion', teeth, out);
   for (let i = 0; i < PROFILE_POINTS; i++) {
     const w = W / PROFILE_POINTS, x = -W / 2 + (i + 0.5) * w;
     b.band('gear', i, gear(spec, w, L.pinionR * 0.45).translate(x, 0, 0));
   }
+  b.on('pinion', g, out);
   const r = L.pinionR, xb = L.face / 2 + 0.52;
   b.add('steel', latheX([[-xb - 0.22, r * 0.44], [-xb + 0.18, r * 0.44], [-xb + 0.18, r * 0.52], [-W / 2, r * 0.6], [W / 2, r * 0.6], [xb - 0.18, r * 0.52], [xb - 0.18, r * 0.44], [xb + 0.62, r * 0.44], [xb + 0.62, 0.001], [-xb - 0.22, 0.001]], 48));
   // keyway mark shows the rotation

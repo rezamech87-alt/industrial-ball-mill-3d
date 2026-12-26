@@ -208,13 +208,12 @@ export function buildCentral(b: Builder, L: Layout, c: Config) {
   // internal ring gear: outer tube minus teeth, drawn as tube with tooth bars
   const ring = (z: number, m: number, w: number, x: number): Geo[] => { const r = (m * z) / 2; return [tubeX(r + m * 1.25, r + m * 1.25 + 0.13, w, x, 0, 0, 96), ...around(z, () => { const a = m * 0.42, q = m * 0.95; return prismX([[-q, r + m * 1.3], [q, r + m * 1.3], [a, r - m * 0.92], [-a, r - m * 0.92]].reverse() as [number, number][], w, x); }, Math.PI / z)]; };
   b.on('planetary', b.groups.planetHousing, [0, 0, 0]);
-  b.on('gears', b.groups.planetHousing, [0, 0, 0]);
   b.add('gearBody', ...ring(s2.ring, m2, w2, x2), ...ring(s1.ring, m1, w1, xs1));
   for (const [st, m, w, x, car, name] of [[s2, m2, w2, x2, mill, 'p2'], [s1, m1, w1, xs1, b.groups.carrier1, 'p1']] as const) {
     const r = (m * (st.sun + st.planet)) / 2, gx = car === mill ? x : 0;
     b.on('gears', car, [car === mill ? -0.5 : 0.4, 0, 0]);
     for (const s of [-1, 1]) b.add('housing', tubeX(m * st.sun * 0.6, r + m * st.planet * 0.32, 0.07, gx + s * (w / 2 + 0.06), 0, 0, 56));
-    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; b.add('steel', cylX(m * st.planet * 0.2, w + 0.2, gx, r * Math.cos(a), r * Math.sin(a), 24)); const pg = b.groups[`${name}${i}`]; b.on('gears', pg, [car === mill ? -0.5 : 0.4, 0, 0]).add('gear', mk(st.planet, m, w * 0.96, m * st.planet * 0.21)); }
+    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; b.on('gears', car, [car === mill ? -0.5 : 0.4, 0, 0]).add('steel', cylX(m * st.planet * 0.2, w + 0.2, gx, r * Math.cos(a), r * Math.sin(a), 24)); const pg = b.groups[`${name}${i}`]; b.on('gears', pg, [car === mill ? -0.5 : 0.4, 0, 0]).add('gear', mk(st.planet, m, w * 0.96, m * st.planet * 0.21)); }
     b.on('gears', b.groups[name === 'p2' ? 'carrier1' : 'sun1'], [car === mill ? -0.5 : 0.4, 0, 0]);
     b.add('gear', mk(st.sun, m, w * 1.05, 0.02).translate(name === 'p2' ? x2 - xs1 : 0, 0, 0));
     if (name === 'p2') b.add('steel', cylX(m * st.sun * 0.36, xs1 - x2, (x2 - xs1) / 2, 0, 0, 24));

@@ -93,7 +93,7 @@ export function poseMachine(m: Machine, e: Engine) {
   g.oilFilm.visible = film > 0.15;
   const on = e.running;
   if (on) { g.separatorRotor.rotation.y = (e.time * 160 * 2 * Math.PI) / 60; g.fanRotor.rotation.x = e.time * 2 * Math.PI * 12; }
-  if (g.broken) { g.broken.visible = e.faultId === 'brokenTooth'; g.pits.visible = e.faultId === 'pitting'; }
+  if (g.broken) { g.broken.visible = e.faultId === 'brokenTooth'; g.teeth1.visible = !g.broken.visible; g.pits.visible = e.faultId === 'pitting'; }
   if (m.buckets) {
     const E = L.elevator, n = m.buckets.count, h = E.h - 0.5, r = 0.4, loop = 2 * h + 2 * Math.PI * r, s0 = beltTravel(e);
     for (let i = 0; i < n; i++) {
