@@ -44,7 +44,7 @@ export class MaterialCircuit {
   private elevator: DelayLine; private returns: DelayLine;
   readonly single: boolean;
 
-  constructor(private cfg: Config, private d: Design, private dt: number, running: boolean) {
+  constructor(private cfg: Config, d: Design, private dt: number, running: boolean) {
     const L = d.L; this.single = cfg.L2 <= 0;
     // hold-up: a third of the material is in chamber 1
     this.nominal1 = this.single ? cfg.materialMass : cfg.materialMass * clamp((cfg.L1 / L) * 1.13, 0.2, 0.7);
