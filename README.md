@@ -11,6 +11,7 @@ An interactive 3D simulator of a heavy cement ball mill, with special focus on t
 - Complete machine: shell, heads, bearings, liners, diaphragms, ball charge, split girth gear, pinion, spray lubrication, two-stage gearbox, couplings, motor, auxiliary drive, bucket elevator, separator, filter and fan
 - 4 mill types, 4 drive types, 2 motor types, 2 bearing types. Impossible combinations are blocked and explained
 - 17 camera and inspection views, transparent view with a slider for the machine and for each part, video recording with an optional 360° tour
+- *Slow shafts*: gears, couplings and fans in slow motion with their real speeds shown, orange marks show which parts turn together
 - One simulation for everything: ball motion, torque, material circuit, temperatures, alarms and faults come from the same state
 - 12 calculators, a configurator, 24 faults, condition monitoring, 26 lessons with quiz, a glossary, and a comparison with a vertical roller mill
 - JSON export and import for connection with other simulators

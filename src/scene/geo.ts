@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { gearOutline, type ToothSpec } from '../engineering/involute';
 import { COVERS, type PartId } from '../content/parts';
+import { rollerCount } from '../sim/display';
 import type { MaterialLibrary, MatKind } from './materials';
 
 /** Geometry helpers. x runs along the mill, y is up, z points to the drive. All shapes are closed solids. */
@@ -114,9 +115,16 @@ export function gear(spec: ToothSpec, width: number, bore: number, o: { twist?: 
   return g.rotateY(Math.PI / 2);
 }
 
+/** Blurred teeth of a gear with pitch radius r and module m: solid up to the root, half visible up to the tip. */
+export function blurredGear(b: Builder, r: number, m: number, w: number, bore: number, x = 0, band?: number) {
+  b.ring('gear', 1, tubeX(bore, r - 0.9 * m, w, x, 0, 0, 128), band); b.ring('gear', 0.5, tubeX(r - 0.9 * m, r + 0.9 * m, w, x, 0, 0, 128), band);
+}
+/** Orange mark at 12 o'clock on the end face of a gear, coupling or fan. All marks of one shaft point the same way, so everybody can see that they turn together. */
+export const shaftMark = (r0: number, r1: number, t: number, x: number, w = 0.02): Geo => box(t, r1 - r0, w, x, (r0 + r1) / 2, 0);
+
 /** Spherical roller bearing around x: rings and two rows of barrel rollers */
 export function rollerBearing(ri: number, ro: number, w: number, x = 0, y = 0, z = 0) {
-  const t = (ro - ri) * 0.22, rm = (ri + ro) / 2, rr = (ro - ri) / 2 - t * 0.92, n = Math.floor((2 * Math.PI * rm) / (rr * 2.25));
+  const t = (ro - ri) * 0.22, rm = (ri + ro) / 2, rr = (ro - ri) / 2 - t * 0.92, n = rollerCount(ri, ro);
   const roller = () => latheX([[-w * 0.2, rr * 0.8], [-w * 0.1, rr], [w * 0.1, rr], [w * 0.2, rr * 0.8], [w * 0.2, 0.001], [-w * 0.2, 0.001]], 12);
   return {
     outer: tubeX(ro - t, ro, w, x, y, z, 48), inner: tubeX(ri, ri + t, w, x, y, z, 48),
@@ -133,23 +141,33 @@ export function boltAt(p: V3, dir: V3): THREE.Matrix4 {
 export const boltCircle = (n: number, r: number, x: number, sx: 1 | -1, y = 0, z = 0, start = 0): THREE.Matrix4[] =>
   Array.from({ length: n }, (_, i) => { const a = start + (i / n) * 2 * Math.PI; return boltAt([x, y + r * Math.cos(a), z + r * Math.sin(a)], [sx, 0, 0]); });
 
+type Turn = { shaft: string; swept: boolean; soft: number } | null;
 /** Collects shapes and merges them per component, material and explode direction. */
 export class Builder {
-  private bags = new Map<string, { group: THREE.Object3D; part: PartId | null; kind: MatKind; band?: number; move: V3; geos: Geo[] }>();
-  private part: PartId | null = null; private group: THREE.Object3D; private move: V3 = [0, 0, 0];
+  private bags = new Map<string, { group: THREE.Object3D; part: PartId | null; kind: MatKind; band?: number; move: V3; geos: Geo[]; turn: Turn }>();
+  private part: PartId | null = null; private group: THREE.Object3D; private move: V3 = [0, 0, 0]; private turn: Turn = null;
   readonly root = new THREE.Group();
   readonly groups: Record<string, THREE.Group> = {};
   constructor(readonly mats: MaterialLibrary) { this.group = this.root; }
 
   /** Rotating or moving sub-assembly */
   makeGroup(name: string, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.name = name; this.groups[name] = g; this.root.add(g); return g; }
+  /**
+   * Teeth, holes, bolts or blades of a fast shaft. They exist twice: sharp, and blurred as a smooth ring.
+   * poseMachine() shows the right one, see sim/display.ts.
+   */
+  turning(shaft: string, sharp: () => void, swept: () => void) {
+    this.turn = { shaft, swept: false, soft: 1 }; sharp(); this.turn = { shaft, swept: true, soft: 1 }; swept(); this.turn = null; return this;
+  }
+  /** Blurred ring. soft = how solid it looks: teeth fill about half of their ring, thin blades much less. */
+  ring(kind: MatKind, soft: number, geo: Geo, band?: number) { this.turn!.soft = soft; this.band(kind, band, geo); this.turn!.soft = 1; return this; }
   /** All following shapes belong to this component. move = shift in the exploded view (m). */
   on(part: PartId | null, group: THREE.Object3D = this.root, move: V3 = [0, 0, 0]) { this.part = part; this.group = group; this.move = move; return this; }
   add(kind: MatKind, ...geos: Geo[]) { return this.band(kind, undefined, ...geos); }
   band(kind: MatKind, band: number | undefined, ...geos: Geo[]) {
-    const key = `${this.group.uuid}|${this.part}|${kind}|${band ?? ''}|${this.move}`;
+    const key = `${this.group.uuid}|${this.part}|${kind}|${band ?? ''}|${this.move}|${this.turn ? `${this.turn.shaft},${this.turn.swept},${this.turn.soft}` : ''}`;
     let b = this.bags.get(key);
-    if (!b) this.bags.set(key, (b = { group: this.group, part: this.part, kind, band, move: this.move, geos: [] }));
+    if (!b) this.bags.set(key, (b = { group: this.group, part: this.part, kind, band, move: this.move, geos: [], turn: this.turn && { ...this.turn } }));
     b.geos.push(...geos); return this;
   }
   /** Moves all shapes and instances of a component that were built around x = 0. */
@@ -161,10 +179,11 @@ export class Builder {
   inst(kind: MatKind, geo: Geo, matrices: THREE.Matrix4[]) {
     const m = new THREE.InstancedMesh(geo, this.mats.get(this.part, kind), matrices.length);
     matrices.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere();
-    this.tag(m, this.part, this.move); this.group.add(m); return this;
+    this.tag(m, this.part, this.move, this.turn); this.group.add(m); return this;
   }
-  private tag(m: THREE.Mesh, part: PartId | null, move: V3) {
+  private tag(m: THREE.Mesh, part: PartId | null, move: V3, turn: Turn) {
     m.castShadow = m.receiveShadow = true; m.userData = { part, move: move.some(Boolean) ? new THREE.Vector3(...move) : null };
+    if (turn) { m.userData.shaft = turn.shaft; m.userData.swept = turn.swept; m.visible = !turn.swept; }
   }
   finish() {
     for (const b of this.bags.values()) {
@@ -175,8 +194,8 @@ export class Builder {
         return n;
       });
       const geo = clean.length > 1 ? mergeGeometries(clean)! : clean[0];
-      const mesh = new THREE.Mesh(geo, this.mats.get(b.part, b.kind, b.band));
-      this.tag(mesh, b.part, b.move); b.group.add(mesh);
+      const mesh = new THREE.Mesh(geo, this.mats.get(b.part, b.kind, b.band, b.turn?.soft));
+      this.tag(mesh, b.part, b.move, b.turn); b.group.add(mesh);
       // outlines that stay visible when a cover becomes transparent
       if (b.part && COVERS.has(b.part)) {
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 32), new THREE.LineBasicMaterial({ color: '#a9bcc6', transparent: true, opacity: 0.5, depthWrite: false }));

@@ -3,7 +3,7 @@ import type { Config } from '../../config/types';
 import type { Layout } from '../layout';
 import { rad } from '../../engineering/guard';
 import { PROFILE_POINTS } from '../../sim/engine';
-import { bar, beam, boltAt, boltCircle, boltGeo, box, Builder, circlePts, cylX, cylY, cylZ, gear, hullOfCircles, latheX, pipe, prismX, rollerBearing, tubeX, type V3 } from '../geo';
+import { bar, beam, boltAt, boltCircle, boltGeo, box, Builder, circlePts, cylX, cylY, cylZ, blurredGear, gear, hullOfCircles, latheX, pipe, prismX, rollerBearing, shaftMark, tubeX, type V3 } from '../geo';
 
 const TAU = Math.PI * 2;
 export const BACKLASH = 0.0008;
@@ -25,7 +25,7 @@ export function buildGirthGear(b: Builder, L: Layout, c: Config) {
     const mid = ((cuts[i] + cuts[i + 1]) / 2 - 0.5) * (TAU / z), move: V3 = parts === 1 ? [0, 0, 0] : [0, Math.sin(mid) * 1.1, -Math.cos(mid) * 1.1];
     b.on('girthGear', mill, move);
     const o = parts === 1 ? {} : { from: cuts[i], to: cuts[i + 1] };
-    b.add('gear', gear(spec, W, rimIn, o));
+    b.turning('girth', () => b.add('gear', gear(spec, W, rimIn, o)), () => { if (i === 0) { b.on('girthGear', mill); blurredGear(b, L.girthR, m, W, rimIn); b.on('girthGear', mill, move); } });
     const a0 = (cuts[i] - 0.5) * (TAU / z), a1 = (cuts[i + 1] - 0.5) * (TAU / z), gap = parts === 1 ? 0 : 0.0006;
     const sector = (ri: number, ro: number, w: number, px: number) => {
       if (parts === 1) return tubeX(ri, ro, w, px, 0, 0, 128);
@@ -74,9 +74,10 @@ export function buildPinion(b: Builder, L: Layout, c: Config, side: 1 | -1) {
   const teeth = new THREE.Group(); teeth.name = `teeth${id}`; g.add(teeth); b.groups[`teeth${id}`] = teeth; b.on('pinion', teeth, out);
   for (let i = 0; i < PROFILE_POINTS; i++) {
     const w = W / PROFILE_POINTS, x = -W / 2 + (i + 0.5) * w;
-    b.band('gear', i, gear(spec, w, L.pinionR * 0.45).translate(x, 0, 0));
+    b.turning('pinion', () => b.band('gear', i, gear(spec, w, L.pinionR * 0.45).translate(x, 0, 0)), () => { b.on('pinion', g, out); blurredGear(b, L.pinionR, m, w, L.pinionR * 0.45, x, i); b.on('pinion', teeth, out); });
   }
   b.on('pinion', g, out);
+  for (const s of [-1, 1]) b.add('hiVis', shaftMark(L.pinionR * 0.62, L.pinionR - 1.3 * m, 0.012, s * (W / 2 + 0.004), 0.022));
   const r = L.pinionR, xb = L.face / 2 + 0.52;
   b.add('steel', latheX([[-xb - 0.22, r * 0.44], [-xb + 0.18, r * 0.44], [-xb + 0.18, r * 0.52], [-W / 2, r * 0.6], [W / 2, r * 0.6], [xb - 0.18, r * 0.52], [xb - 0.18, r * 0.44], [xb + 0.62, r * 0.44], [xb + 0.62, 0.001], [-xb - 0.22, 0.001]], 48));
   // keyway mark shows the rotation
@@ -86,7 +87,7 @@ export function buildPinion(b: Builder, L: Layout, c: Config, side: 1 | -1) {
   for (const s of [-1, 1]) {
     const x = px + s * xb, B = rollerBearing(r * 0.44, r * 0.95, 0.24);
     b.on('pinionBearings', g, out).add('steel', B.inner.translate(s * xb, 0, 0));
-    b.on('pinionBearings', cage, out).add('bronze', ...B.rollers.map((q) => q.translate(s * xb, 0, 0)));
+    b.on('pinionBearings', cage, out).turning('pinionCage', () => b.add('bronze', ...B.rollers.map((q) => q.translate(s * xb, 0, 0))), () => b.ring('bronze', 0.6, tubeX(r * 0.56, r * 0.83, 0.2, s * xb)));
     b.on('pinionBearings', b.root, out);
     b.add('steel', B.outer.translate(x, py, pz));
     // split plummer block
@@ -104,7 +105,7 @@ export function buildPinion(b: Builder, L: Layout, c: Config, side: 1 | -1) {
 export function buildPinionDamage(b: Builder, L: Layout, c: Config) {
   const g = b.groups.pinion1, W = L.face * 1.05, m = L.m;
   const broken = new THREE.Group(); broken.name = 'broken'; broken.visible = false; g.add(broken); b.groups.broken = broken;
-  b.on('pinion', broken).add('gear', gear({ teeth: c.pinionTeeth, module: m, backlash: BACKLASH, flankPoints: 9 }, W, L.pinionR * 0.45, { broken: 0 }));
+  b.on('pinion', broken).turning('pinion', () => b.add('gear', gear({ teeth: c.pinionTeeth, module: m, backlash: BACKLASH, flankPoints: 9 }, W, L.pinionR * 0.45, { broken: 0 })), () => undefined);
   const pits = new THREE.Group(); pits.name = 'pits'; pits.visible = false; g.add(pits); b.groups.pits = pits;
   const list: THREE.Matrix4[] = []; let s = 5; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   const pitch = TAU / c.pinionTeeth, half = pitch / 4;
@@ -112,7 +113,7 @@ export function buildPinionDamage(b: Builder, L: Layout, c: Config) {
     const q = L.pinionR + (r() - 0.62) * m * 0.7, a = t * pitch + half * (1 - ((q - L.pinionR) / m) * 0.45);
     for (const sd of [a, 2 * t * pitch - a]) list.push(new THREE.Matrix4().makeRotationX(planeToModel(sd)).multiply(new THREE.Matrix4().makeTranslation((r() - 0.5) * W * 0.92, q, 0)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(0.5 + r())));
   }
-  b.on('pinion', pits).inst('slot', new THREE.SphereGeometry(0.0052, 6, 5), list);
+  b.on('pinion', pits).turning('pinion', () => b.inst('slot', new THREE.SphereGeometry(0.0052, 6, 5), list), () => undefined);
 }
 
 /** Guard, spray system, collection tray. */

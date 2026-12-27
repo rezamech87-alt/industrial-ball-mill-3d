@@ -32,6 +32,15 @@ Everything here is a simplification or an illustrative value. None of it is data
 - The gearless drive runs at 74 % of critical speed.
 - *Fit to mill size* scales the proportions of the reference mill. No strength is calculated.
 
+## Turning parts on the screen
+
+- All parts of one shaft share one angle. A screen shows single pictures, so fast teeth, holes and blades with different spacing would seem to turn at different speeds (as wheels in old films). Shafts that are too fast for the screen are therefore drawn blurred.
+- *Slow shafts* draws mill, balls, gears and shafts 40 times slower (80 times or more on slow computers). All ratios stay correct and nothing is blurred. The process and all numbers run on at normal speed. It switches on by itself in the views Drive station, Gear mesh and Torque flow.
+- During a start in slow motion the charge tilts at real speed, so it moves ahead of the shell in the picture.
+- Orange marks on coupling, fan and gears are a viewing aid, not a real part.
+- With time speed 5x or more only the process becomes faster. The machine is not drawn faster than its real speed.
+- Bearing cages turn at 0.42 of the shaft speed. Separator 160 rpm and fan 720 rpm are illustrative values.
+
 ## Faults, alarms, monitoring
 
 - Fault effects, alarm limits, health figures and all vibration signals are fictional and normalised.

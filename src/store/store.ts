@@ -21,6 +21,8 @@ if (typeof window !== 'undefined') (window as unknown as { __mill: Engine }).__m
 interface AppState {
   lang: Lang; tick: number; config: Config;
   timeFactor: number; paused: boolean;
+  /** picture of the shafts in slow motion, so that teeth and blades can be followed with the eye */
+  slowShafts: boolean;
   view: ViewId; viewStamp: number; overlays: Overlays; temperature: boolean; anatomy: boolean; section: 'none' | 'long' | 'cross' | 'gear' | 'mill'; explode: number;
   transparent: boolean; coverTransparency: number; partTransparency: Partial<Record<PartId, number>>;
   selected: PartId | null; follow: boolean; followStage: number; quality: Quality; sound: boolean; sensor: string | null;
@@ -38,7 +40,7 @@ const small = typeof window !== 'undefined' && window.innerWidth < 1100;
 const storedLang = (): Lang => { try { return localStorage.getItem('mill-lang') === 'de' ? 'de' : 'en'; } catch { return 'en'; } };
 
 export const useStore = create<AppState>((set, get) => ({
-  lang: storedLang(), tick: 0, config: DEFAULT_CONFIG, timeFactor: 1, paused: false,
+  lang: storedLang(), tick: 0, config: DEFAULT_CONFIG, timeFactor: 1, paused: false, slowShafts: false,
   view: 'full', viewStamp: 0, overlays: { torque: false, material: false, air: false, charge: false, labels: false }, temperature: false, anatomy: false, section: 'none', explode: 0,
   transparent: false, coverTransparency: 82, partTransparency: {}, selected: null, follow: false, followStage: 0, quality: small ? 'low' : 'medium', sound: false, sensor: null,
   recording: false, tour: false, notice: null,

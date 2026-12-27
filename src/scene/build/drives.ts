@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Config } from '../../config/types';
 import type { Layout } from '../layout';
 import { PLANETARY } from '../../engineering/drive';
-import { arcX, around, bar, boltAt, boltCircle, boltGeo, box, Builder, circlePts, cylX, cylY, cylZ, gear, latheX, prismX, rollerBearing, tubeX, type Geo, type V3 } from '../geo';
+import { BEARINGS, CLAWS, HS_BUFFERS, LS_BOLTS, MOTOR_FAN, POLES, ROTOR_BARS } from '../../sim/display';
+import { arcX, around, bar, blurredGear, boltAt, boltCircle, boltGeo, box, Builder, circlePts, cylX, cylY, cylZ, gear, latheX, prismX, rollerBearing, shaftMark, tubeX, type Geo, type V3 } from '../geo';
 
 const TAU = Math.PI * 2;
 const HELIX = (10 * Math.PI) / 180;
@@ -22,7 +23,8 @@ export function buildDriveTrain(b: Builder, L: Layout, c: Config, side: 1 | -1) 
     b.add('steel', latheX([[xc + s * 0.05 - 0.05, 0.36 * k], [xc + s * 0.05 + 0.05, 0.36 * k], [xc + s * 0.05 + 0.05, 0.14 * k], [xc + s * 0.05 - 0.05, 0.14 * k]], 48));
     b.add('housing', tubeX(0.2 * k, 0.29 * k, 0.2, xc + s * 0.19, 0, 0, 48), tubeX(0.13, 0.21 * k, 0.12, xc + s * 0.31, 0, 0, 40));
   }
-  b.inst('bolt', boltGeo(0.02), boltCircle(16, 0.32 * k, xc + 0.1, 1));
+  b.turning('pinion', () => b.inst('bolt', boltGeo(0.02), boltCircle(LS_BOLTS, 0.32 * k, xc + 0.1, 1)), () => b.ring('bolt', 0.4, tubeX(0.32 * k - 0.02, 0.32 * k + 0.02, 0.026, xc + 0.113)));
+  b.add('hiVis', shaftMark(0.22 * k, 0.29 * k, 0.012, xc + 0.104, 0.03), box(0.2, 0.012, 0.03, xc, 0.361 * k, 0));
 
   // ---- gears: the two stages sit side by side. Both gears of a pair have opposite helix hand.
   const b2 = 0.42 * k, b1 = 0.24 * k, o2 = -0.2 * k, o1 = 0.32 * k;
@@ -30,22 +32,29 @@ export function buildDriveTrain(b: Builder, L: Layout, c: Config, side: 1 | -1) 
   const x4 = dx + o2;
   b.on('gears', lo, [0, 0.9, side * 0.0]);
   const r4 = (gb.m2 * c.z4) / 2, r3 = (gb.m2 * c.z3) / 2, r2 = (gb.m1 * c.z2) / 2, r1 = (gb.m1 * c.z1) / 2;
-  b.add('gear', g(c.z4, gb.m2, b2, 1, r4 * 0.86).translate(x4, 0, 0));
+  b.turning('pinion', () => b.add('gear', g(c.z4, gb.m2, b2, 1, r4 * 0.86).translate(x4, 0, 0)), () => blurredGear(b, r4, gb.m2, b2, r4 * 0.86, x4));
+  for (const s of [-1, 1]) b.add('hiVis', shaftMark(r4 * 0.3, r4 * 0.86, 0.012, x4 + s * (b2 * 0.15 + 0.005), 0.03));
   b.add('gearBody', tubeX(0.16 * k, r4 * 0.87, b2 * 0.3, x4, 0, 0, 64), tubeX(0.13 * k, 0.24 * k, b2 * 1.1, x4, 0, 0, 40));
   b.add('steel', cylX(0.14 * k, gb.w + 0.75, dx - 0.3, 0, 0, 40));
   b.on('gears', mid, [0, 0.9, 0]);
-  b.add('gear', g(c.z3, gb.m2, b2 * 1.04, -1, 0.06).translate(o2, 0, 0), g(c.z2, gb.m1, b1, 1, r2 * 0.8).translate(o1, 0, 0));
+  b.turning('inter', () => b.add('gear', g(c.z3, gb.m2, b2 * 1.04, -1, 0.06).translate(o2, 0, 0), g(c.z2, gb.m1, b1, 1, r2 * 0.8).translate(o1, 0, 0)), () => { blurredGear(b, r3, gb.m2, b2 * 1.04, 0.06, o2); blurredGear(b, r2, gb.m1, b1, r2 * 0.8, o1); });
+  for (const s of [-1, 1]) b.add('hiVis', shaftMark(r2 * 0.35, r2 * 0.8, 0.012, o1 + s * (b1 * 0.175 + 0.005), 0.024));
+  b.add('hiVis', shaftMark(r3 * 0.64, r3 - 1.4 * gb.m2, 0.01, o2 - b2 * 0.52 - 0.003, 0.02));
   b.add('gearBody', tubeX(0.1 * k, r2 * 0.81, b1 * 0.35, o1, 0, 0, 56)); b.add('steel', cylX(r3 * 0.62, gb.w * 0.94, 0, 0, 0, 36));
   b.on('gears', hi, [0, 0.9, 0]);
-  b.add('gear', g(c.z1, gb.m1, b1 * 1.05, -1, 0.03).translate(o1, 0, 0));
+  b.turning('motor', () => { b.add('gear', g(c.z1, gb.m1, b1 * 1.05, -1, 0.03).translate(o1, 0, 0)); b.add('hiVis', shaftMark(r1 * 0.76, r1 - 1.3 * gb.m1, 0.008, o1 + b1 * 0.525 + 0.003, 0.012), shaftMark(r1 * 0.76, r1 - 1.3 * gb.m1, 0.008, o1 - b1 * 0.525 - 0.003, 0.012)); }, () => blurredGear(b, r1, gb.m1, b1 * 1.05, 0.03, o1));
   b.add('steel', latheX([[-gb.w / 2 - 0.45 * k, r1 * 0.55], [-gb.w / 2, r1 * 0.55], [-gb.w / 2, r1 * 0.74], [gb.w / 2, r1 * 0.74], [gb.w / 2, r1 * 0.6], [L.hsX - gb.x - 0.05, r1 * 0.6], [L.hsX - gb.x - 0.05, 0.001], [-gb.w / 2 - 0.45 * k, 0.001]], 36));
-  b.add('slot', box(0.2, 0.01, 0.03, gb.w / 2 + 0.2, r1 * 0.6, 0));
+  b.turning('motor', () => b.add('slot', box(0.2, 0.01, 0.03, gb.w / 2 + 0.2, r1 * 0.6, 0)), () => undefined);
   // bearings inside the housing
   b.on('gears', b.root, [0, 0.9, 0]);
   const wall = gb.w / 2 - 0.05 * k;
-  for (const [z, ri, ro, w] of [[zl, 0.14, 0.25, 0.14], [zi, 0.092, 0.185, 0.11], [zm, 0.066, 0.135, 0.09]] as const) for (const s of [-1, 1]) {
-    const B = rollerBearing(ri * k, ro * k, w * k); b.add('steel', B.outer.translate(gb.x + s * wall, y, z), B.inner.translate(gb.x + s * wall, y, z)); b.add('bronze', ...B.rollers.map((q) => q.translate(gb.x + s * wall, y, z)));
+  for (const [name, z, w] of [['slowCage', zl, 0.14], ['midCage', zi, 0.11], ['fastCage', zm, 0.09]] as const) for (const s of [-1, 1]) {
+    const [ri, ro] = BEARINGS[name], B = rollerBearing(ri * k, ro * k, w * k), t = (ro - ri) * 0.22;
+    b.on('gears', b.root, [0, 0.9, 0]).add('steel', B.outer.translate(gb.x + s * wall, y, z), B.inner.translate(gb.x + s * wall, y, z));
+    // the rollers turn with the cage, slower than the shaft
+    b.on('gears', b.groups[`${name}${id}`], [0, 0.9, 0]).turning(name, () => b.add('bronze', ...B.rollers.map((q) => q.translate(s * wall, 0, 0))), () => b.ring('bronze', 0.6, tubeX((ri + t) * k, (ro - t) * k, w * 0.85 * k, s * wall)));
   }
+  b.on('gears', b.root, [0, 0.9, 0]);
 
   // ---- housing: lower and upper half, split at the shaft plane
   const z0 = L.pz - r4 - 0.13 * k, z1 = gb.zMotor + r1 + 0.22 * k, h = r4 + 0.12 * k, hr = r2 + 0.16 * k, t = 0.035 * k, bottom = y - Math.max(h, 0.83 * k);
@@ -100,7 +109,7 @@ export function buildDriveTrain(b: Builder, L: Layout, c: Config, side: 1 | -1) 
   b.on('hsCoupling', hi, [0.0, 0.55, 0]);
   const xh = L.hsX - gb.x;
   for (const s of [-1, 1]) b.add('steel', latheX([[xh + s * 0.05 - 0.045, 0.25 * k], [xh + s * 0.05 + 0.045, 0.25 * k], [xh + s * 0.05 + 0.045, 0.05 * k], [xh + s * 0.05 - 0.045, 0.05 * k]], 48), tubeX(0.05 * k, 0.12 * k, 0.13, xh + s * 0.15, 0, 0, 32));
-  b.add('rubber', ...around(10, () => cylX(0.026 * k, 0.12, xh, 0.2 * k, 0, 16)));
+  hsRing(b, k, xh);
   b.on('platforms'); // yellow coupling guard
   b.add('yellow', arcX(0.31 * k, 0.325 * k, -Math.PI * 0.99 + 0.9, Math.PI * 0.99 - 0.9 + 0, 0.42, L.hsX, y, zm).rotateX(0));
 
@@ -108,6 +117,14 @@ export function buildDriveTrain(b: Builder, L: Layout, c: Config, side: 1 | -1) 
   if (side > 0) buildAux(b, L, k, zm);
 }
 
+/** Elastic buffers of the high-speed coupling with an orange mark across the rim */
+function hsRing(b: Builder, k: number, x: number) {
+  const mark = 0.034 * k;
+  b.turning('motor', () => {
+    b.add('rubber', ...around(HS_BUFFERS, () => cylX(0.026 * k, 0.206, x, 0.2 * k, 0, 16), Math.PI / HS_BUFFERS));
+    b.add('hiVis', box(0.19, 0.01, mark, x, 0.252 * k, 0), ...[-1, 1].map((d) => shaftMark(0.13 * k, 0.255 * k, 0.012, x + d * 0.098, mark)));
+  }, () => b.ring('rubber', 0.55, tubeX(0.174 * k, 0.226 * k, 0.206, x)));
+}
 /** Large motor: frame, stator with copper windings, rotor, slip rings, cooler. */
 export function buildMotor(b: Builder, L: Layout, k: number, rotor: THREE.Object3D, z: number, side: 1 | -1, c: Config, rotorX: number, cx = L.motorX, y = L.py) {
   const len = L.motorLen, W = 1.02 * k, H = 0.95 * k, t = 0.04 * k;
@@ -143,8 +160,11 @@ export function buildMotor(b: Builder, L: Layout, k: number, rotor: THREE.Object
   b.on('rotor', rotor, [0, 0, 0]);
   b.add('lamination', tubeX(0.2 * k, 0.545 * k, sl * 0.98, rel, 0, 0, 72));
   b.add('steel', latheX([[-(cx - L.hsX) + rel + 0.05, 0.075 * k], [rel - len * 0.36, 0.075 * k], [rel - len * 0.36, 0.11 * k], [rel - sl / 2 - 0.1, 0.13 * k], [rel - sl / 2 - 0.1, 0.2 * k], [rel + sl / 2 + 0.1, 0.2 * k], [rel + sl / 2 + 0.1, 0.13 * k], [rel + len * 0.36, 0.11 * k], [rel + len * 0.36, 0.075 * k], [rel + len / 2 + 0.28 * k, 0.075 * k], [rel + len / 2 + 0.28 * k, 0.001], [-(cx - L.hsX) + rel + 0.05, 0.001]], 40));
-  for (const s of [-1, 1]) b.add('copper', tubeX(0.4 * k, 0.53 * k, 0.16 * k, rel + s * (sl / 2 + 0.09 * k), 0, 0, 56), ...around(40, () => box(0.17 * k, 0.03 * k, 0.02 * k, rel + s * (sl / 2 + 0.09 * k), 0.535 * k, 0)));
-  b.add('sheet', ...around(9, () => box(0.12 * k, 0.24 * k, 0.012, rel - sl / 2 - 0.36 * k, 0.3 * k, 0).rotateX(0)));
+  for (const s of [-1, 1]) b.add('copper', tubeX(0.4 * k, 0.53 * k, 0.16 * k, rel + s * (sl / 2 + 0.09 * k), 0, 0, 56));
+  b.turning('motor', () => { for (const s of [-1, 1]) b.add('copper', ...around(ROTOR_BARS, () => box(0.17 * k, 0.03 * k, 0.03 * k, rel + s * (sl / 2 + 0.09 * k), 0.535 * k, 0))); }, () => { for (const s of [-1, 1]) b.ring('copper', 0.4, tubeX(0.53 * k, 0.55 * k, 0.17 * k, rel + s * (sl / 2 + 0.09 * k))); });
+  // fan on the same shaft as the coupling: the blade at 12 o'clock is orange, like the marks on coupling and gears
+  const xf = rel - sl / 2 - 0.36 * k, blade = () => box(0.12 * k, 0.24 * k, 0.012, xf, 0.3 * k, 0);
+  b.turning('motor', () => { b.add('sheet', ...around(MOTOR_FAN, blade).slice(1)); b.add('hiVis', blade()); }, () => b.ring('sheet', 0.3, tubeX(0.18 * k, 0.42 * k, 0.12 * k, xf)));
   if (c.motor === 'slipring') {
     b.on('slipRings', rotor, [1.0, 0, 0]);
     for (let i = 0; i < 3; i++) b.add('copper', tubeX(0.075 * k, 0.2 * k, 0.05 * k, rel + len * 0.4 + (0.24 + i * 0.1) * k, 0, 0, 40)); b.add('rubber', tubeX(0.074 * k, 0.12 * k, 0.36 * k, rel + len * 0.4 + 0.34 * k, 0, 0, 32));
@@ -160,16 +180,17 @@ function buildAux(b: Builder, L: Layout, k: number, z: number) {
   const x0 = L.gb.x - L.gb.w / 2 - 0.45 * k, y = L.py, hi = b.groups.motor1;
   const move: V3 = [0, 0, 1.6];
   // clutch halves
-  b.on('auxDrive', hi, move); b.add('steel', tubeX(0.04 * k, 0.17 * k, 0.07, x0 - L.gb.x + 0.02, 0, 0, 36), ...around(8, () => box(0.05, 0.035 * k, 0.05 * k, x0 - L.gb.x - 0.035, 0.13 * k, 0)));
+  b.on('auxDrive', hi, move); b.add('steel', tubeX(0.04 * k, 0.17 * k, 0.07, x0 - L.gb.x + 0.02, 0, 0, 36));
+  b.turning('motor', () => b.add('steel', ...around(CLAWS, () => box(0.05, 0.035 * k, 0.05 * k, x0 - L.gb.x - 0.035, 0.13 * k, 0))), () => b.ring('steel', 0.5, tubeX(0.112 * k, 0.148 * k, 0.05, x0 - L.gb.x - 0.035)));
   b.on('auxDrive', b.groups.auxClutch, move);
-  b.add('aux', tubeX(0.03 * k, 0.17 * k, 0.07, 0, 0, 0, 36), ...around(8, () => box(0.05, 0.035 * k, 0.05 * k, 0.05, 0.13 * k, 0).rotateX(Math.PI / 8)));
+  b.add('aux', tubeX(0.03 * k, 0.17 * k, 0.07, 0, 0, 0, 36), ...around(CLAWS, () => box(0.05, 0.035 * k, 0.05 * k, 0.05, 0.13 * k, 0).rotateX(Math.PI / CLAWS)));
   b.add('steel', cylX(0.05 * k, 0.4, -0.2, 0, 0, 24));
   b.on('auxDrive', b.root, move);
   const xg = x0 - 0.75 * k;
   b.add('aux', box(0.62 * k, 0.56 * k, 0.6 * k, xg, y - 0.02, z), cylX(0.15 * k, 0.08, xg + 0.34 * k, y, z, 32), box(0.72 * k, 0.05, 0.72 * k, xg, y - 0.32 * k, z));
   for (const s of [-1, 1]) b.add('aux', box(0.03, 0.44 * k, 0.64 * k, xg + s * 0.18 * k, y, z));
   // motor with fins, brake drum, thruster
-  b.on('auxDrive', b.groups.auxMotor, move).add('steel', tubeX(0.03, 0.15 * k, 0.09, 0, 0, 0, 32), box(0.095, 0.01, 0.03, 0, 0.152 * k, 0));
+  b.on('auxDrive', b.groups.auxMotor, move).add('steel', tubeX(0.03, 0.15 * k, 0.09, 0, 0, 0, 32)).turning('auxMotor', () => b.add('steel', box(0.095, 0.01, 0.03, 0, 0.152 * k, 0)), () => undefined);
   b.on('auxDrive', b.root, move);
   const xm = xg - 0.95 * k;
   b.add('aux', cylX(0.17 * k, 0.52 * k, xm, y, z, 32), ...around(24, () => box(0.46 * k, 0.03, 0.008, 0, 0.18 * k, 0)).map((g) => g.translate(xm, y, z)), cylX(0.18 * k, 0.1, xm - 0.3 * k, y, z, 32), box(0.2 * k, 0.13 * k, 0.17 * k, xm, y + 0.22 * k, z));
@@ -213,9 +234,9 @@ export function buildCentral(b: Builder, L: Layout, c: Config) {
     const r = (m * (st.sun + st.planet)) / 2, gx = car === mill ? x : 0;
     b.on('gears', car, [car === mill ? -0.5 : 0.4, 0, 0]);
     for (const s of [-1, 1]) b.add('housing', tubeX(m * st.sun * 0.6, r + m * st.planet * 0.32, 0.07, gx + s * (w / 2 + 0.06), 0, 0, 56));
-    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; b.on('gears', car, [car === mill ? -0.5 : 0.4, 0, 0]).add('steel', cylX(m * st.planet * 0.2, w + 0.2, gx, r * Math.cos(a), r * Math.sin(a), 24)); const pg = b.groups[`${name}${i}`]; b.on('gears', pg, [car === mill ? -0.5 : 0.4, 0, 0]).add('gear', mk(st.planet, m, w * 0.96, m * st.planet * 0.21)); }
+    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; b.on('gears', car, [car === mill ? -0.5 : 0.4, 0, 0]).add('steel', cylX(m * st.planet * 0.2, w + 0.2, gx, r * Math.cos(a), r * Math.sin(a), 24)); const pg = b.groups[`${name}${i}`]; b.on('gears', pg, [car === mill ? -0.5 : 0.4, 0, 0]).turning(name === 'p2' ? 'planet2' : 'planet1', () => { b.add('gear', mk(st.planet, m, w * 0.96, m * st.planet * 0.21)); b.add('hiVis', shaftMark(m * st.planet * 0.24, m * st.planet * 0.46, 0.01, w * 0.48 + 0.003, 0.02)); }, () => blurredGear(b, (m * st.planet) / 2, m, w * 0.96, m * st.planet * 0.21)); }
     b.on('gears', b.groups[name === 'p2' ? 'carrier1' : 'sun1'], [car === mill ? -0.5 : 0.4, 0, 0]);
-    b.add('gear', mk(st.sun, m, w * 1.05, 0.02).translate(name === 'p2' ? x2 - xs1 : 0, 0, 0));
+    const xs = name === 'p2' ? x2 - xs1 : 0; b.turning(name === 'p2' ? 'carrier1' : 'motor', () => b.add('gear', mk(st.sun, m, w * 1.05, 0.02).translate(xs, 0, 0)), () => blurredGear(b, (m * st.sun) / 2, m, w * 1.05, 0.02, xs));
     if (name === 'p2') b.add('steel', cylX(m * st.sun * 0.36, xs1 - x2, (x2 - xs1) / 2, 0, 0, 24));
   }
   b.on('gears', mill, [-0.5, 0, 0]).add('steel', cylX(0.2, 0.9, C.gearX - 1.15, 0, 0, 40));
@@ -231,7 +252,7 @@ export function buildCentral(b: Builder, L: Layout, c: Config) {
   const xh = (C.gearX + 1.1 + C.motorX - 1.55) / 2;
   b.on('hsCoupling', b.groups.motor1, [0, 0.6, 0]);
   for (const s of [-1, 1]) b.add('steel', tubeX(0.08, 0.25, 0.09, xh - L.gb.x + s * 0.05, 0, 0, 48), tubeX(0.08, 0.13, 0.12, xh - L.gb.x + s * 0.14, 0, 0, 32));
-  b.add('rubber', ...around(10, () => cylX(0.026, 0.12, xh - L.gb.x, 0.2, 0, 16))); b.add('steel', cylX(0.075, C.motorX - 1.5 - xh, (C.motorX - 1.5 + xh) / 2 - L.gb.x, 0, 0, 24));
+  hsRing(b, 1, xh - L.gb.x); b.add('steel', cylX(0.075, C.motorX - 1.5 - xh, (C.motorX - 1.5 + xh) / 2 - L.gb.x, 0, 0, 24));
   const k = L.k; buildMotor(b, { ...L, hsX: xh, motorX: C.motorX }, k, b.groups.motor1, 0, 1, c, L.gb.x, C.motorX, y);
   // auxiliary drive beside the gearbox, acting on the input shaft
   b.on('auxDrive', b.root, [0, 0, 1.6]);
@@ -241,12 +262,14 @@ export function buildCentral(b: Builder, L: Layout, c: Config) {
 
 /** Gearless ring motor: rotor poles bolted to the mill, stator ring on the foundation. */
 export function buildRingMotor(b: Builder, L: Layout) {
-  const mill = b.groups.mill, x = L.gearX, y = L.axisY, r0 = L.shellOut + 0.42, w = 0.95, poles = 60;
+  const mill = b.groups.mill, x = L.gearX, y = L.axisY, r0 = L.shellOut + 0.42, w = 0.95, poles = POLES;
   b.on('ringMotor', mill, [0, 0, 0]);
   b.add('painted', tubeX(L.shellOut - 0.005, L.shellOut + 0.3, 0.1, x - 0.2, 0, 0, 96), tubeX(L.shellOut - 0.005, L.shellOut + 0.3, 0.1, x + 0.2, 0, 0, 96), tubeX(L.shellOut + 0.28, r0, w * 0.9, x, 0, 0, 96));
   const pw = (TAU * r0) / poles;
-  b.inst('lamination', new THREE.BoxGeometry(w * 0.86, 0.15, pw * 0.5), Array.from({ length: poles }, (_, i) => new THREE.Matrix4().makeRotationX((i * TAU) / poles).multiply(new THREE.Matrix4().makeTranslation(x, r0 + 0.075, 0))));
-  b.inst('copper', new THREE.BoxGeometry(w * 0.98, 0.09, pw * 0.76), Array.from({ length: poles }, (_, i) => new THREE.Matrix4().makeRotationX((i * TAU) / poles).multiply(new THREE.Matrix4().makeTranslation(x, r0 + 0.06, 0))));
+  b.turning('poles', () => {
+    b.inst('lamination', new THREE.BoxGeometry(w * 0.86, 0.15, pw * 0.5), Array.from({ length: poles }, (_, i) => new THREE.Matrix4().makeRotationX((i * TAU) / poles).multiply(new THREE.Matrix4().makeTranslation(x, r0 + 0.075, 0))));
+    b.inst('copper', new THREE.BoxGeometry(w * 0.98, 0.09, pw * 0.76), Array.from({ length: poles }, (_, i) => new THREE.Matrix4().makeRotationX((i * TAU) / poles).multiply(new THREE.Matrix4().makeTranslation(x, r0 + 0.06, 0))));
+  }, () => { b.ring('lamination', 0.5, tubeX(r0, r0 + 0.15, w * 0.86, x, 0, 0, 128)); b.ring('copper', 0.75, tubeX(r0 + 0.015, r0 + 0.105, w * 0.98, x, 0, 0, 128)); });
   const ri = r0 + 0.168, ro = ri + 0.32;
   for (const [a0, a1, m] of [[-Math.PI / 2, Math.PI / 2, [0, 0, 0]], [Math.PI / 2, Math.PI * 1.5, [0, 2.4, 0]]] as [number, number, V3][]) {
     b.on('ringMotor', b.root, m);

@@ -4,9 +4,9 @@ import { useLang } from '../store/store';
 
 export const useT = () => { const lang = useLang(); return (t: L) => t[lang]; };
 
-export function Button({ children, onClick, kind = 'plain', active, disabled, title, className = '' }: { children: ReactNode; onClick: () => void; kind?: 'plain' | 'main' | 'danger'; active?: boolean; disabled?: boolean; title?: string; className?: string }) {
+export function Button({ children, onClick, kind = 'plain', active, disabled, title, name, className = '' }: { children: ReactNode; onClick: () => void; kind?: 'plain' | 'main' | 'danger'; active?: boolean; disabled?: boolean; title?: string; /** short name, when title is a longer explanation */ name?: string; className?: string }) {
   const look = kind === 'main' ? 'bg-torque text-ink font-semibold hover:brightness-110' : kind === 'danger' ? 'bg-bad text-ink font-semibold hover:brightness-110' : active ? 'bg-torque/20 text-torque ring-1 ring-torque/60' : 'bg-raise text-fog hover:bg-line';
-  return <button type="button" title={title} aria-label={title} aria-pressed={active} disabled={disabled} onClick={onClick} className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded px-2.5 py-1 text-[13px] leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${look} ${className}`}>{children}</button>;
+  return <button type="button" title={title} aria-label={name ?? title} aria-pressed={active} disabled={disabled} onClick={onClick} className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded px-2.5 py-1 text-[13px] leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${look} ${className}`}>{children}</button>;
 }
 export function Section({ title, children, aside }: { title: ReactNode; children: ReactNode; aside?: ReactNode }) {
   return <section className="border-b border-line px-3 py-3 last:border-0"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-[15px] font-semibold">{title}</h3>{aside}</div>{children}</section>;

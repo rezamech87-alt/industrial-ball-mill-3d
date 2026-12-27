@@ -44,6 +44,9 @@ export class Engine {
   /** torques at the mill in kNm */
   driveTorque = 0; chargeTorque = 0; frictionTorque = 0; peakTorque = 0;
   loops = 0; flight = 0;
+  /** What is drawn. It moves evenly from picture to picture, can run in slow motion and is never faster than the real machine. */
+  readonly shown = { angle: 0, loops: 0, flight: 0, plant: 0, belt: 0, plantSpeed: 0, rate: 1 };
+  private loopRate = 0; private flightRate = 0;
   /** user settings */
   speedSetpoint = 1; feedSetpoint = 1; protection = true; frozenMonitor = true; guardClosed = true; waterOn = true;
   faultId: FaultId | null = null; severity = 1; private faultLevel = 0;
@@ -75,7 +78,8 @@ export class Engine {
   }
   /** Same machine, back to standstill or to steady running. */
   reset(running: boolean) {
-    this.time = 0; this.angle = 0; this.omega = 0; this.delta = 0; this.slipping = false; this.loops = 0; this.flight = 0;
+    this.time = 0; this.angle = 0; this.omega = 0; this.delta = 0; this.slipping = false; this.loops = 0; this.flight = 0; this.loopRate = this.flightRate = 0;
+    Object.assign(this.shown, { angle: 0, loops: 0, flight: 0, plantSpeed: running ? 1 : 0 });
     this.driveTorque = this.chargeTorque = this.frictionTorque = this.peakTorque = 0;
     this.phase = 'stopped'; this.goal = 'idle'; this.phaseTime = 0; this.overload = 0; this.mission = 0;
     this.oilPressure = this.film = this.spray = 0; this.auxClutch = false; this.brake = false; this.feedOn = false; this.tripReason = null;
@@ -106,7 +110,7 @@ export class Engine {
   private get centroid() { return segmentCentroid(this.config.D, this.effectiveJ); }
   get motion(): MotionState {
     return {
-      delta: this.delta, omega: Math.abs(this.omega), relSpeed: this.relSpeed, loops: this.loops, flight: this.flight, millAngle: this.angle,
+      delta: this.delta, omega: Math.abs(this.omega), relSpeed: this.relSpeed, loops: this.shown.loops, flight: this.shown.flight, millAngle: this.shown.angle,
       lift: this.fx.lift * (1 - 0.7 * this.config.linerWear), moving: this.slipping && this.omega > 0.25 * this.nominalOmega ? 1 : 0,
     };
   }
@@ -216,13 +220,22 @@ export class Engine {
   private go(p: Phase) { if (p !== this.phase) { this.phase = p; this.phaseTime = 0; } }
 
   // ---------------------------------------------------------------- time
-  /** Called by the render loop. Runs whole fixed steps only. */
-  advance(realSeconds: number, factor: number) {
+  /** Called by the render loop. Runs whole fixed steps only. slow = slow motion of the picture, see display.ts */
+  advance(realSeconds: number, factor: number, slow = 1) {
     this.accumulator += Math.min(realSeconds, 0.1) * factor;
     let n = Math.floor(this.accumulator / DT + 1e-9);
     this.accumulator -= n * DT;
     while (n-- > 0) this.step();
     this.sensors = this.measure();
+    // fast time makes the process faster, but the machine is not drawn faster than its real nominal speed
+    const s = this.shown, w = Math.abs(this.omega);
+    s.rate = (factor <= 1 ? factor : Math.min(factor, Math.max(1, this.nominalOmega / Math.max(w, 1e-6)))) * slow;
+    const dt = Math.min(realSeconds, 0.1) * s.rate;
+    s.angle += this.omega * dt; s.loops += this.loopRate * dt; s.flight += this.flightRate * dt;
+    // separator, fan and elevator run up and down with the plant. At fast time they keep their real speed.
+    const plant = Math.min(realSeconds, 0.1) * Math.min(factor, 1) * slow;
+    s.plantSpeed += clamp((this.running ? 1 : 0) - s.plantSpeed, -1, 1) * (1 - Math.exp((-Math.min(realSeconds, 0.1) * factor) / 3));
+    s.plant += s.plantSpeed * plant; if (this.running) s.belt += plant;
   }
 
   step() {
@@ -310,6 +323,7 @@ export class Engine {
     const fr = ((this.running ? 0 : 0.012) + 0.05 * (1 - clamp(this.film, 0, 1))) * this.design.torque;
     this.frictionTorque = fr * Math.tanh(this.omega / 0.02) + this.omega * 0.12 * this.design.torque * (this.slipping ? (this.running ? 0 : 0.05) : 1);
 
+    this.loopRate = this.flightRate = 0;
     if (this.brake) { this.omega = 0; this.driveTorque = 0; return; }
     if (this.phase === 'auxiliary') {
       // slow turning: speed is fixed by the auxiliary gearbox
@@ -342,8 +356,8 @@ export class Engine {
       const v = ((run - this.delta) / 0.8) * DT, max = Math.max(0, this.omega) * DT;
       const change = Math.min(v, max);
       this.delta += change;
-      this.loops += (this.omega * DT - change) * this.loop.rate;
-      this.flight += DT * clamp(this.omega / this.nominalOmega, 0, 1);
+      this.loopRate = (this.omega - change / DT) * this.loop.rate; this.loops += this.loopRate * DT;
+      this.flightRate = clamp(this.omega / this.nominalOmega, 0, 1); this.flight += this.flightRate * DT;
       if (this.omega <= 1e-4 || (change >= max && this.delta < run - rad(2) && !this.running)) this.slipping = false;
     }
   }

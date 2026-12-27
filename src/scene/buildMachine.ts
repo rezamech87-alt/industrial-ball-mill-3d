@@ -4,6 +4,7 @@ import { deriveDesign, type Design } from '../config/design';
 import { PLANETARY } from '../engineering/drive';
 import type { PartId } from '../content/parts';
 import { planetaryAngles, trainAngles } from '../sim/kinematics';
+import { blurred, CAGE, FAN_RPM, SEPARATOR_RPM, shaftFeatures, shaftSpeeds } from '../sim/display';
 import type { Engine } from '../sim/engine';
 import { Builder, disposeTree } from './geo';
 import { makeLayout, type Layout } from './layout';
@@ -18,8 +19,12 @@ export interface Machine {
   root: THREE.Group; groups: Record<string, THREE.Group>; layout: Layout; design: Design; config: Config; materials: MaterialLibrary;
   /** bounding box of each component, in model coordinates */
   bounds: Map<PartId, THREE.Box3>;
+  /** sharp and blurred teeth, holes and blades of every shaft */
+  shafts: Map<string, Shaft>;
   buckets: THREE.InstancedMesh | null; triangles: number; dispose: () => void;
 }
+
+export interface Shaft { speed: number; features: number[]; blurred: boolean; sharp: THREE.Object3D[]; swept: THREE.Object3D[] }
 
 export function buildMachine(c: Config): Machine {
   const design = deriveDesign(c), L = makeLayout(c, design), materials = new MaterialLibrary(), b = new Builder(materials);
@@ -28,6 +33,7 @@ export function buildMachine(c: Config): Machine {
   for (const [id, s] of [['1', 1], ['2', -1]] as const) {
     b.makeGroup(`pinion${id}`, L.gearX, L.py, s * L.pz); b.makeGroup(`cage${id}`, L.gearX, L.py, s * L.pz);
     b.makeGroup(`inter${id}`, L.gb.x, L.py, s * L.gb.zInter);
+    b.makeGroup(`slowCage${id}`, L.gb.x, L.py, s * L.pz); b.makeGroup(`midCage${id}`, L.gb.x, L.py, s * L.gb.zInter); b.makeGroup(`fastCage${id}`, L.gb.x, L.py, s * L.gb.zMotor);
     b.makeGroup(`motor${id}`, L.gb.x, c.drive === 'central' ? L.axisY : L.py, c.drive === 'central' ? 0 : s * L.gb.zMotor);
   }
   const ax = auxPositions(L);
@@ -64,21 +70,33 @@ export function buildMachine(c: Config): Machine {
     const box = new THREE.Box3(); if ((m as THREE.InstancedMesh).isInstancedMesh) { (m as THREE.InstancedMesh).computeBoundingBox(); box.copy((m as THREE.InstancedMesh).boundingBox!).applyMatrix4(m.matrixWorld); } else box.setFromObject(m);
     bounds.set(p, (bounds.get(p) ?? new THREE.Box3()).union(box));
   });
-  return { root, groups: b.groups, layout: L, design, config: c, materials, bounds, buckets, triangles, dispose: () => { disposeTree(root); materials.dispose(); } };
+  const speeds = shaftSpeeds(c), features = shaftFeatures(c), shafts = new Map<string, Shaft>();
+  root.traverse((o) => {
+    const name = o.userData.shaft as string | undefined; if (!name) return;
+    if (!shafts.has(name)) shafts.set(name, { speed: speeds[name] ?? 0, features: features[name] ?? [1], blurred: false, sharp: [], swept: [] });
+    shafts.get(name)![o.userData.swept ? 'swept' : 'sharp'].push(o);
+  });
+  return { root, shafts, groups: b.groups, layout: L, design, config: c, materials, bounds, buckets, triangles, dispose: () => { disposeTree(root); materials.dispose(); } };
 }
 
 const M = new THREE.Matrix4();
-/** Puts every moving part in the position that belongs to the present state of the simulation. */
-export function poseMachine(m: Machine, e: Engine) {
-  const { groups: g, layout: L, config: c } = m;
+/** Puts every moving part in the position that belongs to the present state of the simulation. frame = time between two pictures, s */
+export function poseMachine(m: Machine, e: Engine, frame = 1 / 60) {
+  const { groups: g, layout: L, config: c } = m, angle = e.shown.angle;
+  for (const [name, s] of m.shafts) {
+    const speed = name === 'separator' || name === 'fan' ? s.speed * e.nominalOmega * e.shown.plantSpeed
+      : name === 'auxMotor' ? (e.auxClutch ? (m.shafts.get('motor')?.speed ?? 0) * (m.design.aux?.ratio ?? 1) * e.omega : 0) : s.speed * e.omega;
+    s.blurred = blurred(s.blurred, speed * e.shown.rate * frame, s.features);
+    for (const o of s.sharp) o.visible = !s.blurred; for (const o of s.swept) o.visible = s.blurred;
+  }
   const film = e.film, lift = 0.016 * film; // oil film drawn about 100 times too thick
-  g.mill.rotation.x = -e.angle; g.mill.position.y = L.axisY - 0.012 + lift;
+  g.mill.rotation.x = -angle; g.mill.position.y = L.axisY - 0.012 + lift;
   // girth gear runout: the axis of the gear moves with the rotation (exaggerated)
   if (c.drive === 'single' || c.drive === 'dual') {
     for (const [id, s] of [['1', 1], ['2', -1]] as const) {
       if (id === '2' && c.drive !== 'dual') continue;
-      const a = trainAngles(e.angle, c, s);
-      g[`pinion${id}`].rotation.x = a.pinion; g[`cage${id}`].rotation.x = a.pinion * 0.42; g[`inter${id}`].rotation.x = a.inter; g[`motor${id}`].rotation.x = a.motor;
+      const a = trainAngles(angle, c, s);
+      g[`pinion${id}`].rotation.x = a.pinion; g[`cage${id}`].rotation.x = g[`slowCage${id}`].rotation.x = a.pinion * CAGE; g[`midCage${id}`].rotation.x = a.inter * CAGE; g[`fastCage${id}`].rotation.x = a.motor * CAGE; g[`inter${id}`].rotation.x = a.inter; g[`motor${id}`].rotation.x = a.motor;
       g[`pinion${id}`].rotation.z = 0.006 * e.fx.misalign;
       if (id === '1') { // auxiliary clutch moves in when engaged
         const x = auxPositions(L).clutch - (e.auxClutch ? 0.055 : 0.16); g.auxClutch.position.x += (x - g.auxClutch.position.x) * 0.15;
@@ -86,16 +104,15 @@ export function poseMachine(m: Machine, e: Engine) {
       }
     }
   } else if (c.drive === 'central') {
-    const p = planetaryAngles(e.angle);
+    const p = planetaryAngles(angle);
     g.carrier1.rotation.x = p.carrier1; g.sun1.rotation.x = p.sun1; g.motor1.rotation.x = p.motor;
     for (let i = 0; i < 3; i++) { g[`p2${i}`].rotation.x = p.planet2 - p.carrier2; g[`p1${i}`].rotation.x = p.planet1 - p.carrier1; }
   }
   g.oilFilm.visible = film > 0.15;
-  const on = e.running;
-  if (on) { g.separatorRotor.rotation.y = (e.time * 160 * 2 * Math.PI) / 60; g.fanRotor.rotation.x = e.time * 2 * Math.PI * 12; }
+  g.separatorRotor.rotation.y = (e.shown.plant * SEPARATOR_RPM * 2 * Math.PI) / 60; g.fanRotor.rotation.x = (e.shown.plant * FAN_RPM * 2 * Math.PI) / 60;
   if (g.broken) { g.broken.visible = e.faultId === 'brokenTooth'; g.teeth1.visible = !g.broken.visible; g.pits.visible = e.faultId === 'pitting'; }
   if (m.buckets) {
-    const E = L.elevator, n = m.buckets.count, h = E.h - 0.5, r = 0.4, loop = 2 * h + 2 * Math.PI * r, s0 = beltTravel(e);
+    const E = L.elevator, n = m.buckets.count, h = E.h - 0.5, r = 0.4, loop = 2 * h + 2 * Math.PI * r, s0 = e.shown.belt * 1.5; // belt speed 1.5 m/s
     for (let i = 0; i < n; i++) {
       const s = (((s0 + (i * loop) / n) % loop) + loop) % loop;
       let y: number, z: number, a: number;
@@ -108,6 +125,3 @@ export function poseMachine(m: Machine, e: Engine) {
     m.buckets.instanceMatrix.needsUpdate = true;
   }
 }
-/** Elevator belt runs at 1.5 m/s while the plant runs. */
-let travel = 0, lastT = 0;
-function beltTravel(e: Engine) { const dt = e.time - lastT; lastT = e.time; if (dt > 0 && e.running) travel += dt * 1.5; return travel; }

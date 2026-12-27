@@ -8,7 +8,7 @@ export function applyView(id: ViewId) {
   const s = useStore.getState(), v = viewSetup(id, makeLayout(s.config, engine.design), s.config.drive);
   s.set({
     view: id, viewStamp: s.viewStamp + 1, section: v.section ?? 'none', explode: v.explode ?? 0, transparent: v.transparent ?? false,
-    temperature: v.temperature ?? false, anatomy: v.anatomy ?? false, tour: false, follow: false,
+    temperature: v.temperature ?? false, anatomy: v.anatomy ?? false, slowShafts: v.slow ?? false, tour: false, follow: false,
     overlays: { torque: false, material: false, air: false, charge: false, labels: s.overlays.labels, ...v.overlays },
   });
 }

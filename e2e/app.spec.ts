@@ -133,3 +133,20 @@ test('fits on a phone without sideways scrolling', async ({ app }) => {
   expect(await app.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(app.getByRole('button', { name: /Deutsch/ })).toBeInViewport();
 });
+
+test('all parts of one shaft show the same speed: slow motion is sharp, real speed is blurred', async ({ app }) => {
+  const state = () => run(app, (w) => {
+    const m = w.__scene.machine, blurred = [...m.shafts].filter(([, s]: any) => s.blurred).map(([n]: any) => n);
+    const wrong = [...m.shafts].filter(([, s]: any) => s.sharp.some((o: any) => o.visible === s.blurred) || s.swept.some((o: any) => o.visible !== s.blurred)).map(([n]: any) => n);
+    // coupling, fan, rotor bars and gear of the motor shaft sit in one turning group
+    const groups = new Set(m.shafts.get('motor').sharp.map((o: any) => o.parent.name));
+    return { blurred, wrong, groups: [...groups], rate: w.__mill.shown.rate };
+  });
+  await app.evaluate(() => (window as unknown as W).__applyView('drive'));
+  await expect(app.getByTestId('slow-note')).toContainText('990 rpm');
+  await expect.poll(async () => (await state()).blurred, { timeout: 60_000 }).toEqual([]);
+  const slow = await state(); expect(slow.rate).toBeLessThanOrEqual(1 / 40); expect(slow.wrong).toEqual([]); expect(slow.groups).toEqual(['motor1']);
+  await app.getByRole('button', { name: 'Slow shafts' }).click();
+  await expect.poll(async () => (await state()).blurred, { timeout: 30_000 }).toContain('motor');
+  expect((await state()).wrong).toEqual([]); await expect(app.getByText('Fast shafts look blurred')).toBeVisible();
+});

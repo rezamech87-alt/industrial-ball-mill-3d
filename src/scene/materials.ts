@@ -64,7 +64,7 @@ const makeTextures = () => ({
   lamination: canvasTexture(256, 8, (c) => { for (let x = 0; x < 256; x += 4) { const v = 170 + ((x * 37) % 60); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, 0, 3, 8); c.fillStyle = '#5d6165'; c.fillRect(x + 3, 0, 1, 8); } }),
 });
 
-export type PartMaterial = THREE.MeshStandardMaterial & { userData: { part: PartId | null; kind: MatKind; color: THREE.Color; emissive: THREE.Color; band?: number } };
+export type PartMaterial = THREE.MeshStandardMaterial & { userData: { part: PartId | null; kind: MatKind; color: THREE.Color; emissive: THREE.Color; band?: number; soft: number } };
 
 /** Owns every material of the machine and applies transparency, cut planes, selection and temperature colours. */
 export class MaterialLibrary {
@@ -73,13 +73,15 @@ export class MaterialLibrary {
   /** colour of cut faces */
   private cutColor = new THREE.Color('#c96a1c');
 
-  get(part: PartId | null, kind: MatKind, band?: number): PartMaterial {
-    const key = `${part}|${kind}|${band ?? ''}`;
+  /** soft: how solid a blurred (fast turning) part looks, 1 = sharp part */
+  get(part: PartId | null, kind: MatKind, band?: number, soft = 1): PartMaterial {
+    const key = `${part}|${kind}|${band ?? ''}|${soft}`;
     let m = this.all.get(key);
     if (!m) {
       const k: Kind = KINDS[kind];
       m = new THREE.MeshStandardMaterial({ color: k.color, roughness: k.rough, metalness: k.metal, map: k.map ? this.textures[k.map] : null, emissive: k.emissive ?? '#000000', emissiveIntensity: 1 }) as PartMaterial;
-      m.userData = { part, kind, color: new THREE.Color(k.color), emissive: new THREE.Color(k.emissive ?? '#000000'), band };
+      m.userData = { part, kind, color: new THREE.Color(k.color), emissive: new THREE.Color(k.emissive ?? '#000000'), band, soft };
+      if (soft < 1) { m.transparent = true; m.opacity = soft; m.depthWrite = false; }
       const cut = this.cutColor;
       // Back faces of a cut solid are painted flat: this makes the cut look closed.
       m.onBeforeCompile = (s) => {

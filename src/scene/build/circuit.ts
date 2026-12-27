@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Layout } from '../layout';
+import { FAN_BLADES, SEPARATOR_BLADES } from '../../sim/display';
 import { around, beam, box, Builder, cylX, cylY, latheX, pipe, prismZ, tubeX, type V3 } from '../geo';
 import { ladder, rail } from './support';
 
@@ -28,7 +29,8 @@ export function buildCircuit(b: Builder, L: Layout) {
     b.add('painted', tubeX(1.7, 1.86, 0.1).rotateZ(Math.PI / 2).translate(S.x, sy + 0.2, zz), tubeX(1.7, 1.86, 0.1).rotateZ(Math.PI / 2).translate(S.x, sy + 1.9, zz), cylY(1.25, 0.12, S.x, sy + 2.05, zz, 48));
     b.add('aux', box(0.9, 0.7, 0.9, S.x, sy + 2.5, zz), cylY(0.28, 0.8, S.x, sy + 3.2, zz));
     b.on('separator', b.groups.separatorRotor);
-    b.add('steel', cylY(1.05, 0.05, 0, 0.62, 0, 48), cylY(1.05, 0.05, 0, -0.62, 0, 48), cylY(0.09, 1.9, 0, 0.35, 0, 24), ...Array.from({ length: 40 }, (_, i) => box(0.16, 1.24, 0.014, 0.98, 0, 0).rotateY((i / 40) * Math.PI * 2)));
+    b.add('steel', cylY(1.05, 0.05, 0, 0.62, 0, 48), cylY(1.05, 0.05, 0, -0.62, 0, 48), cylY(0.09, 1.9, 0, 0.35, 0, 24));
+    b.turning('separator', () => b.add('steel', ...Array.from({ length: SEPARATOR_BLADES }, (_, i) => box(0.16, 1.24, 0.014, 0.98, 0, 0).rotateY((i / SEPARATOR_BLADES) * Math.PI * 2))), () => b.ring('steel', 0.35, tubeX(0.9, 1.06, 1.24).rotateZ(Math.PI / 2)));
     b.on('separator');
     b.add('steel', ...Array.from({ length: 28 }, (_, i) => box(0.24, 1.25, 0.014, 0, 0, 0).rotateY(0.7).translate(1.42, 0, 0).rotateY((i / 28) * Math.PI * 2).translate(S.x, sy + 1.0, zz)));
     b.on('platforms');
@@ -63,7 +65,7 @@ export function buildCircuit(b: Builder, L: Layout) {
   b.add('housing', latheX([[-0.35, 1.0], [0.35, 1.0], [0.35, 0.3], [0.33, 0.3], [0.33, 0.97], [-0.33, 0.97], [-0.33, 0.12], [-0.35, 0.12]], 56, fx, 1.35, F.z), box(0.7, 1.4, 0.85, fx, 2.0, F.z - 0.72));
   b.add('sheet', pipe([[F.x - 1.6, 7.9, F.z], [fx + 1.0, 7.4, F.z], [fx + 1.1, 1.8, F.z], [fx + 0.4, 1.35, F.z]], 0.34, 60, 18), cylY(0.42, 10, fx, 7.6, F.z - 0.75, 28));
   b.add('aux', cylX(0.25, 0.8, fx - 1.2, 1.35, F.z, 28)); b.add('steel', cylX(0.05, 0.9, fx - 0.55, 1.35, F.z)); b.on('foundation').add('concrete', box(2.2, 1.05, 1.2, fx - 0.7, 0.52, F.z), box(1.1, 0.3, 2.4, fx, 0.15, F.z));
-  b.on('fan', b.groups.fanRotor); b.add('steel', ...around(10, () => box(0.5, 0.55, 0.02, 0, 0.6, 0)), cylX(0.12, 0.55, 0, 0, 0));
+  b.on('fan', b.groups.fanRotor); b.add('steel', cylX(0.12, 0.55, 0, 0, 0)); b.turning('fan', () => b.add('steel', ...around(FAN_BLADES, () => box(0.5, 0.55, 0.02, 0, 0.6, 0))), () => b.ring('steel', 0.3, tubeX(0.325, 0.875, 0.5)));
 }
 
 function buildSump(b: Builder, L: Layout) {

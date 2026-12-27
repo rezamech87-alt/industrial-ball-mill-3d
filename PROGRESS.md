@@ -29,6 +29,10 @@ Measured in a test computer **without a graphics chip**, at 1280 × 720. The pic
 - Simulation: 0.014 ms per picture at 1×, 0.36 ms at 60×
 - Memory: the number of geometries returns to the same value after each rebuild
 
+## Correction: speed of turning parts
+
+Coupling and fan of the motor seemed to turn at different speeds. In the model both had the same angle; the screen caused the wrong picture (990 rpm is 99 degrees between two pictures at 60 per second: a coupling with 10 pins seems to run backwards at 90 rpm, a fan with 9 blades forwards at 190 rpm). Corrected with slow motion, motion blur and marks, see SIMULATION_ASSUMPTIONS.md. `tests/display.test.ts` checks every shaft of the geared and central drives at 12 to 144 pictures per second.
+
 ## Known limits
 
 See [SIMULATION_ASSUMPTIONS.md](SIMULATION_ASSUMPTIONS.md). Not tested: Safari, Firefox, and a real Mac graphics chip.

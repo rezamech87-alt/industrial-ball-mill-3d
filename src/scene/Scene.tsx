@@ -11,6 +11,8 @@ import { FAULTS } from '../content/faults';
 import { buildMachine, poseMachine, type Machine } from './buildMachine';
 import { temperatureColor, type PartMaterial } from './materials';
 import { viewSetup } from './views';
+import { shaftFeatures, shaftSpeeds, slowScale } from '../sim/display';
+import type { Config } from '../config/types';
 import { Charge, ChargeGeometry } from './Charge';
 import { AirFlow, MaterialFlow, SprayEffects, TorqueFlow } from './Flows';
 import { recorder } from './recorder';
@@ -48,13 +50,13 @@ function MachineView({ machine }: { machine: Machine }) {
     const cutLong = (p: PartId | null) => p !== null && SECTIONED.has(p) && (s.section === 'long' || (s.section === 'mill' && !PLANT.has(p)));
     for (const m of materials.all.values()) {
       const p = m.userData.part, t = share(p, m.userData.kind), planes = s.section === 'cross' ? [CROSS] : cutLong(p) ? [LONG] : s.section === 'gear' && p === 'gearGuard' ? [GEAR] : [];
-      m.clippingPlanes = planes; m.side = planes.length && t === 0 ? THREE.DoubleSide : THREE.FrontSide; m.transparent = t > 0; m.opacity = 1 - t; m.depthWrite = t < 0.05; m.visible = t < 0.995; m.needsUpdate = true;
+      m.clippingPlanes = planes; const soft = m.userData.soft; m.side = planes.length && t === 0 && soft === 1 ? THREE.DoubleSide : THREE.FrontSide; m.transparent = t > 0 || soft < 1; m.opacity = (1 - t) * soft; m.depthWrite = t < 0.05 && soft === 1; m.visible = t < 0.995; m.needsUpdate = true;
       m.userData.selected = p !== null && p === s.selected;
     }
     root.traverse((o) => {
       const ls = o as THREE.LineSegments; if (ls.isLineSegments) { const p = o.userData.edgeOf as PartId, t = share(p); ls.visible = t > 0.1; const m = ls.material as THREE.LineBasicMaterial; m.opacity = 0.25 + 0.4 * t; m.clippingPlanes = s.section === 'cross' ? [CROSS] : cutLong(p) ? [LONG] : s.section === 'gear' && p === 'gearGuard' ? [GEAR] : []; }
       // transparent covers are drawn last, from the inside to the outside
-      const mesh = o as THREE.Mesh; if (mesh.isMesh) { const t = share(o.userData.part, (mesh.material as PartMaterial).userData.kind); mesh.renderOrder = t > 0 ? (o.userData.part === 'gearGuard' ? 4 : 3) : 0; mesh.castShadow = t < 0.3; }
+      const mesh = o as THREE.Mesh; if (mesh.isMesh) { const t = share(o.userData.part, (mesh.material as PartMaterial).userData.kind); const soft = (mesh.material as PartMaterial).userData.soft < 1; mesh.renderOrder = t > 0 ? (o.userData.part === 'gearGuard' ? 4 : 3) : soft ? 1 : 0; mesh.castShadow = t < 0.3 && !soft; }
     });
     paint();
   }, [materials, root, s.partTransparency, s.transparent, s.coverTransparency, s.section, s.selected, s.temperature, s.anatomy]);
@@ -74,7 +76,7 @@ function MachineView({ machine }: { machine: Machine }) {
   };
   const count = useRef(0);
   useFrame(() => {
-    poseMachine(machine, engine);
+    poseMachine(machine, engine, frameTime.value);
     if (++count.current % 15 === 0) paint();
     const target = useStore.getState().explode;
     if (Math.abs(target - explode.current) > 0.001) {
@@ -88,7 +90,7 @@ function MachineView({ machine }: { machine: Machine }) {
     for (const h of e.intersections) {
       const part = h.object.userData.part as PartId | undefined; if (!part) continue;
       const mat = (h.object as THREE.Mesh).material as THREE.Material;
-      if (mat.opacity < 0.5 || !mat.visible || mat.clippingPlanes?.some((p) => p.distanceToPoint(h.point) < 0)) continue;
+      if (!h.object.visible || mat.opacity < 0.5 * ((mat as PartMaterial).userData.soft ?? 1) || !mat.visible || mat.clippingPlanes?.some((p) => p.distanceToPoint(h.point) < 0)) continue;
       return st.select(part);
     }
   };
@@ -117,13 +119,21 @@ function CameraRig({ machine }: { machine: Machine }) {
   return <pointLight ref={light} intensity={inside ? 20 : 0} distance={18} decay={1.5} color="#fff1de" />;
 }
 
+/** Time between two pictures, smoothed (s). The slow motion and the motion blur depend on it. */
+const frameTime = { value: 1 / 60 };
 /** Runs the simulation. The render loop only hands over the elapsed time. */
 function Clock() {
   const n = useRef(0), acc = useRef(0), frames = useRef({ n: 0, t: performance.now() });
+  const drive = useRef({ config: null as Config | null, speeds: {} as Record<string, number>, features: {} as Record<string, number[]>, k: 1, n: 0 });
   const gl = useThree((s) => s.gl);
   useFrame((_, dt) => {
     const s = useStore.getState();
-    if (!s.paused) engine.advance(dt, s.timeFactor);
+    frameTime.value += (Math.min(dt, 0.1) - frameTime.value) * Math.min(0.5, dt * 2);
+    // the auxiliary drive turns so slowly that its shafts need no slow motion
+    const slow = s.slowShafts && !engine.auxClutch, f0 = drive.current;
+    if (f0.config !== s.config) { f0.config = s.config; f0.speeds = shaftSpeeds(s.config); f0.features = shaftFeatures(s.config); f0.k = 1; }
+    if (++f0.n % 30 === 1 || !slow || f0.k === 1) { const k = slow ? slowScale(s.config, Math.max(engine.omega, engine.nominalOmega), frameTime.value, f0.speeds, f0.features) : 1; if (!slow || f0.k === 1 || k < f0.k || k >= f0.k * 4) f0.k = k; }
+    if (!s.paused) engine.advance(dt, s.timeFactor, f0.k);
     acc.current += dt; if (acc.current > 0.125) { acc.current = 0; s.refresh(); }
     // shadows are redrawn every third frame only
     if (++n.current % 3 === 0) gl.shadowMap.needsUpdate = true;
